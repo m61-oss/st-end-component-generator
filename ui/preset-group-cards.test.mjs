@@ -6,9 +6,9 @@ test('preset folders use separated cards without restyling other component folde
   const style = await readFile(new URL('../style.css', import.meta.url), 'utf8');
   const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
   assert.match(source, /st-esg-component-folder st-esg-preset-folder/);
-  assert.match(style, /.st-esg-preset-folder\s*\{[^}]*margin: 12px 0[^}]*border: 1px solid[^}]*border-radius: 12px/s);
-  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-head\s*\{[^}]*min-height: 56px[^}]*font-size: 15px/s);
-  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-body\s*\{[^}]*padding: 8px 12px 12px/s);
+  assert.match(style, /.st-esg-preset-folder\s*\{[^}]*margin: 10px 0[^}]*border: 1px solid[^}]*border-radius: 8px/s);
+  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-head\s*\{[^}]*min-height: 44px[^}]*font-size: 13px/s);
+  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-body\s*\{[^}]*padding: 6px 10px 10px/s);
 });
 
 test('folders default closed and expansion state lives only in page memory', async () => {
@@ -18,4 +18,13 @@ test('folders default closed and expansion state lives only in page memory', asy
   assert.ok(source.includes('expandedPresetGroups.add(this.dataset.presetFolderId)'));
   assert.ok(source.includes('expandedPresetGroups.delete(this.dataset.presetFolderId)'));
   assert.equal(source.includes('settings.expandedPresetGroups'), false);
+});
+
+test('preset source title is a static heading and group boundaries separate outside entries', async () => {
+  const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+  const style = await readFile(new URL('../style.css', import.meta.url), 'utf8');
+  assert.ok(source.includes('<section class="st-esg-preset-source"'));
+  assert.ok(source.includes('<header class="st-esg-preset-source-head">'));
+  assert.ok(style.includes('.st-esg-preset-folder + .st-esg-import-item'));
+  assert.ok(style.includes('.st-esg-import-item + .st-esg-preset-folder'));
 });

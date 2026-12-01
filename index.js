@@ -7017,8 +7017,7 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
     }).join('');
   };
   const renderGroup = (group) => {
-    const shouldOpen = group.uiOpen || viewState.openGroups.has(group.groupIndex) || (group.loaded && group.scope !== SOURCE_WORLDBOOK);
-    return `<details class="st-esg-import-group" data-group-index="${group.groupIndex}" ${shouldOpen ? 'open' : ''}><summary class="st-esg-import-group-head"><div><div class="st-esg-import-group-title">${escapeHtml(group.group)}</div><div class="st-esg-card-desc">${group.loaded ? `${group.items.length} 个可导入条目` : '未加载，点开读取'}</div></div></summary><div class="st-esg-import-group-list">${groupBody(group)}</div></details>`;
+    return '<section class="st-esg-preset-source" data-group-index="' + group.groupIndex + '"><header class="st-esg-preset-source-head"><h3>' + escapeHtml(group.group) + '</h3><span>' + group.items.length + ' 个条目</span></header>' + renderListToolbar() + '<div class="st-esg-preset-source-list">' + groupBody(group) + '</div></section>';
   };
   const renderWorldbookRow = (group) => {
     const unmatchedCount = Number(group.staleEnabledCount || 0);
@@ -7044,7 +7043,7 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
   const worldbookSection = detailGroup
     ? renderWorldbookDetail(detailGroup)
     : (worldbookGroups.length ? `<details class="st-esg-import-scope" open><summary class="st-esg-import-scope-summary"><span>世界书</span><em>${worldbookGroups.length} 本来源</em></summary><div class="st-esg-import-scope-body">${[...worldbookCategories.entries()].filter(([, category]) => category.groups.length).map(([categoryKey, category]) => `<details class="st-esg-import-category" data-category="${escapeHtml(categoryKey)}" open><summary class="st-esg-import-category-summary"><span>${escapeHtml(category.categoryLabel)}</span><em>${category.groups.length} 本</em></summary><div class="st-esg-import-category-body">${category.groups.map(renderWorldbookRow).join('')}</div></details>`).join('')}</div></details>` : '');
-  if (renderPreset) presetBox.html(`${renderListToolbar()}${presetGroups.length ? presetGroups.map(renderGroup).join('') : '<div class="st-esg-empty st-esg-empty-small">当前预设没有可导入条目。</div>'}`);
+  if (renderPreset) presetBox.html(`${presetGroups.length ? presetGroups.map(renderGroup).join('') : '<div class="st-esg-empty st-esg-empty-small">当前预设没有可导入条目。</div>'}`);
   if (renderWorldbook) worldbookBox.html(worldbookSection || '<div class="st-esg-empty st-esg-empty-small">没有世界书来源。</div>');
   renderTaskPlacementOptions();
   restoreImportViewState(viewState);
