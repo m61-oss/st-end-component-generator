@@ -4,7 +4,7 @@ import test from 'node:test';
 import { cleanChatHistory, selectAndCleanChatHistory } from './history-cleanup.js';
 import { getWorldbookScanText } from '../sources/worldbook-scan.js';
 
-test('applies host prompt regexes by message role and full-history depth', () => {
+test('applies host prompt regexes to every message without counting the latest assistant in history depth', () => {
   const chat = [
     { is_user: true, mes: 'user' },
     { is_system: true, mes: 'system' },
@@ -21,13 +21,53 @@ test('applies host prompt regexes by message role and full-history depth', () =>
   });
 
   assert.deepEqual(calls, [
-    { text: 'user', placement: 1, options: { isPrompt: true, depth: 1 } },
+    { text: 'user', placement: 1, options: { isPrompt: true, depth: 0 } },
     { text: 'assistant', placement: 2, options: { isPrompt: true, depth: 0 } },
   ]);
   assert.equal(cleaned[0].mes, 'user-clean');
   assert.equal(cleaned[1].mes, 'system');
   assert.equal(cleaned[2].mes, 'assistant-clean');
   assert.equal(chat[0].mes, 'user');
+});
+
+test('keeps the previous status within its depth range while unrestricted rules still clean the latest body', () => {
+  const chat = [
+    { is_user: false, mes: '<status>old</status><secret>old</secret>' },
+    { is_user: true, mes: 'continue<secret>user</secret>' },
+    { is_user: false, mes: 'latest body<secret>latest</secret>' },
+    { is_system: true, mes: 'system' },
+  ];
+  const original = structuredClone(chat);
+  const calls = [];
+  const selected = selectAndCleanChatHistory(chat, {
+    followTavernRegex: true,
+    historyRangeMode: 'recent', recentMessageCount: 3,
+    regexPlacement: { USER_INPUT: 1, AI_OUTPUT: 2 },
+    getRegexedString: (text, placement, { depth }) => {
+      calls.push({ placement, depth });
+      const cleaned = text.replace(/<secret>.*?<\/secret>/g, '');
+      return depth >= 2 ? cleaned.replace(/<status>.*?<\/status>/g, '') : cleaned;
+    },
+  });
+  assert.deepEqual(calls, [{ placement: 2, depth: 1 }, { placement: 1, depth: 0 }, { placement: 2, depth: 0 }]);
+  assert.deepEqual(selected.map(item => item.mes), ['<status>old</status>', 'continue', 'latest body']);
+  assert.deepEqual(chat, original);
+});
+
+test('worldbook scans keep the same previous-floor regex depth without dropping the latest body', () => {
+  const scanned = getWorldbookScanText([
+    { is_user: false, mes: '<status>keyword</status>' },
+    { is_user: true, mes: 'continue' },
+    { is_user: false, mes: 'latest<secret>hidden</secret>' },
+  ], 3, {
+    followTavernRegex: true,
+    regexPlacement: { USER_INPUT: 1, AI_OUTPUT: 2 },
+    getRegexedString: (text, placement, { depth }) => {
+      const cleaned = text.replace(/<secret>.*?<\/secret>/g, '');
+      return depth >= 2 ? cleaned.replace(/<status>.*?<\/status>/g, '') : cleaned;
+    },
+  });
+  assert.equal(scanned, 'latest\ncontinue\n<status>keyword</status>');
 });
 
 test('uses plugin cleanup rules when following Tavern regex is disabled', () => {

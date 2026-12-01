@@ -12,12 +12,15 @@ export function cleanChatHistory(chat, {
     return stripHistoryBlocksByRules(messages, historyCleanupRules);
   }
 
-  const historyLength = messages.filter((item) => item?.is_system !== true).length;
+  const historyMessages = messages.filter((item) => item?.is_system !== true);
+  const historyLength = historyMessages.length;
+  const latestMessage = historyMessages.at(-1);
+  const depthOffset = latestMessage && !latestMessage.is_user ? 1 : 0;
   let historyIndex = 0;
   return messages.map((item) => {
     if (item?.is_system === true) return { ...item };
     const placement = item?.is_user ? regexPlacement?.USER_INPUT : regexPlacement?.AI_OUTPUT;
-    const depth = historyLength - historyIndex - 1;
+    const depth = Math.max(0, historyLength - historyIndex - 1 - depthOffset);
     historyIndex += 1;
     if (placement === undefined) return { ...item };
     return {

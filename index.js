@@ -1,9 +1,9 @@
-import { getPresetBatchToggle } from './ui/preset-batch-toggle.js?ver=0.2.9';
-import { buildPresetGroupRows } from './ui/preset-group-order.js?ver=0.2.9';
-import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.9';
+import { getPresetBatchToggle } from './ui/preset-batch-toggle.js?ver=0.2.10';
+import { buildPresetGroupRows } from './ui/preset-group-order.js?ver=0.2.10';
+import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.10';
 import { getContext } from '../../../st-context.js';
 import { extensionTypes } from '../../../extensions.js';
-import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.9';
+import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.10';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import {
   COMPONENT_SCOPE_CHARACTER,
@@ -25,13 +25,13 @@ import {
   normalizeComponent,
   normalizeComponentIds,
   normalizeComponentScope,
-} from './sources/component-sources.js?ver=0.2.9';
+} from './sources/component-sources.js?ver=0.2.10';
 import { applyComponentPositionMove } from './sources/component-order.js?ver=0.2.5';
 import { extractModelIds, normalizeChatCompletionsUrl, normalizeModelsUrl } from './api/api-utils.js?ver=0.2.5';
 import { containsStatusPlaceholder, injectStatusbarText, normalizeStatusPlaceholder, restoreStatusPlaceholderState, STATUS_PLACEHOLDER_TAG } from './injection/inject-utils.js?ver=0.2.5';
 import { createInjectionUndoSnapshot, validateInjectionUndoSnapshot } from './injection/injection-undo.js?ver=0.2.5';
 import { applyMultiTaskInjection, undoMultiTaskInjection } from './injection/multi-task-injection.js?ver=0.2.5';
-import { buildExternalStatusbarMessages, createRuntimePromptDiagnostics, stripInternalMessageFields } from './generation/prompt-builder.js?ver=0.2.9';
+import { buildExternalStatusbarMessages, createRuntimePromptDiagnostics, stripInternalMessageFields } from './generation/prompt-builder.js?ver=0.2.10';
 import { ANCHOR_OUTPUT_PROTOCOL_SYSTEM_PROMPT, OUTPUT_PROTOCOL_SYSTEM_PROMPT } from './generation/output-protocol.js?ver=0.2.5';
 import { normalizeGeneratedResult } from './generation/output-result.js?ver=0.2.5';
 import { applyAnchorInsertions, buildAnchorPreviewSegments, isAnchorInsertionEnabled, locateAnchorInsertions } from './injection/anchor-insertion.js?ver=0.2.5';
@@ -63,8 +63,8 @@ import {
   collectSelectedPromptSourceItems,
   normalizePromptSourceType,
   syncPromptSelectionsFromGroups,
-} from './sources/source-selection.js?ver=0.2.9';
-import { captureSchemeSnapshot, deleteScheme, findScheme, getWorldbookSchemeSourceNames, hydrateTavernWorldbookSelections, isWorldbookSchemeSnapshotUsable, normalizeSchemeList, resolveWorldbookPromptSelectionsForLoad, saveScheme } from './settings/scheme-utils.js?ver=0.2.9';
+} from './sources/source-selection.js?ver=0.2.10';
+import { captureSchemeSnapshot, deleteScheme, findScheme, getWorldbookSchemeSourceNames, hydrateTavernWorldbookSelections, isWorldbookSchemeSnapshotUsable, normalizeSchemeList, resolveWorldbookPromptSelectionsForLoad, saveScheme } from './settings/scheme-utils.js?ver=0.2.10';
 import { applyComponentSchemeSnapshot, captureComponentSchemeSnapshot } from './settings/component-schemes.js?ver=0.2.5';
 import { readOpenAiStream } from './api/stream-utils.js?ver=0.2.5';
 import { normalizeApiRetryCount, withApiRetries } from './api/api-retry.js?ver=0.2.5';
@@ -108,7 +108,7 @@ import {
 import { createMultiTaskRunPlan, runMultiTaskQueue } from './generation/multi-task-runner.js?ver=0.2.5';
 import { createMultiTaskInjectionQueue } from './generation/multi-task-injection-queue.js?ver=0.2.5';
 import { canEnqueueTaskAutoInjection, createTaskOrderInjectionCoordinator } from './generation/multi-task-auto-injection.js?ver=0.2.5';
-import { resolveMultiTaskRuntimeSettings } from './generation/multi-task-runtime.js?ver=0.2.9';
+import { resolveMultiTaskRuntimeSettings } from './generation/multi-task-runtime.js?ver=0.2.10';
 import { renderGenerationModeSwitch, renderMultiTaskWorkspace } from './ui/multi-task-workspace.js?ver=0.2.5';
 import {
   THEATER_DEFAULT_GROUP_ID,
@@ -187,7 +187,7 @@ import { buildDataManagementModel, clearSettingsDataCategory, formatByteSize } f
 import { buildTagCleanupImportSummary, createTagCleanupExportPackage, mergeTagCleanupImport } from './settings/tag-cleanup-transfer.js?ver=0.2.5';
 
 const EXTENSION_ID = 'st-end-component-generator';
-const EXTENSION_VERSION = '0.2.9';
+const EXTENSION_VERSION = '0.2.10';
 const UI_ASSET_REVISION = 'single-row-navigation-20261202';
 const BRAND_NAME = '织幕';
 const BRAND_SUBTITLE = '外置组件生成器';
