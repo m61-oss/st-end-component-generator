@@ -1,7 +1,7 @@
 import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.9';
 import { getContext } from '../../../st-context.js';
 import { extensionTypes } from '../../../extensions.js';
-import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.9';
+import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.10';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import {
   COMPONENT_SCOPE_CHARACTER,
@@ -185,7 +185,7 @@ import { buildDataManagementModel, clearSettingsDataCategory, formatByteSize } f
 import { buildTagCleanupImportSummary, createTagCleanupExportPackage, mergeTagCleanupImport } from './settings/tag-cleanup-transfer.js?ver=0.2.5';
 
 const EXTENSION_ID = 'st-end-component-generator';
-const EXTENSION_VERSION = '0.2.9';
+const EXTENSION_VERSION = '0.2.10';
 const UI_ASSET_REVISION = 'plugin-updates-20261113-arrow';
 const BRAND_NAME = '织幕';
 const BRAND_SUBTITLE = '外置组件生成器';
@@ -7012,7 +7012,8 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
         .filter(({ item }) => group.presetGroups.prompts?.[item.sourceUid]?.groupId === folder.id);
       if (!members.length) return '';
       members.forEach(({ index }) => assigned.add(index));
-      return '<details class="st-esg-component-folder' + (folder.enabled === false ? ' st-esg-component-folder-is-disabled' : '') + '" data-preset-folder-id="' + escapeHtml(folder.id) + '" ' + (closedPresetGroups.has(folder.id) ? '' : 'open') + '><summary class="st-esg-component-folder-head"><span class="st-esg-component-folder-title">' + escapeHtml(folder.name) + '</span><em>' + members.length + ' 条</em><label class="st-esg-switch st-esg-switch-sm st-esg-preset-group-control"><input class="st-esg-preset-group-enabled" type="checkbox" data-preset-group-id="' + escapeHtml(folder.id) + '" aria-label="启用分组 ' + escapeHtml(folder.name) + '" ' + (folder.enabled !== false ? 'checked' : '') + ' /><span></span></label><i class="fa-solid fa-chevron-down st-esg-component-folder-caret"></i></summary><div class="st-esg-component-folder-body">' + members.map(({ index }) => renderedItems[index]).join('') + '</div></details>';
+      const enabledCount = members.filter(({ item }) => getSourceSelection(item, group)).length;
+      return '<details class="st-esg-component-folder st-esg-preset-folder' + (folder.enabled === false ? ' st-esg-component-folder-is-disabled' : '') + '" data-preset-folder-id="' + escapeHtml(folder.id) + '" ' + (closedPresetGroups.has(folder.id) ? '' : 'open') + '><summary class="st-esg-component-folder-head"><i class="fa-solid fa-chevron-right st-esg-preset-folder-caret" aria-hidden="true"></i><span class="st-esg-component-folder-title">' + escapeHtml(folder.name) + '</span><em>(' + enabledCount + '/' + members.length + ')</em><label class="st-esg-switch st-esg-switch-sm st-esg-preset-group-control"><input class="st-esg-preset-group-enabled" type="checkbox" data-preset-group-id="' + escapeHtml(folder.id) + '" aria-label="启用分组 ' + escapeHtml(folder.name) + '" ' + (folder.enabled !== false ? 'checked' : '') + ' /><span></span></label></summary><div class="st-esg-component-folder-body">' + members.map(({ index }) => renderedItems[index]).join('') + '</div></details>';
     });
     return folders.join('') + renderedItems.filter((html, index) => !assigned.has(index)).join('');
   };
