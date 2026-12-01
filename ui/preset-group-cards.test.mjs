@@ -10,3 +10,12 @@ test('preset folders use separated cards without restyling other component folde
   assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-head\s*\{[^}]*min-height: 56px[^}]*font-size: 15px/s);
   assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-body\s*\{[^}]*padding: 8px 12px 12px/s);
 });
+
+test('folders default closed and expansion state lives only in page memory', async () => {
+  const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('const expandedPresetGroups = new Set();'));
+  assert.ok(source.includes("expandedPresetGroups.has(folderStateKey) ? 'open' : ''"));
+  assert.ok(source.includes('expandedPresetGroups.add(this.dataset.presetFolderId)'));
+  assert.ok(source.includes('expandedPresetGroups.delete(this.dataset.presetFolderId)'));
+  assert.equal(source.includes('settings.expandedPresetGroups'), false);
+});

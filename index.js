@@ -1,7 +1,8 @@
+import { buildPresetGroupRows } from './ui/preset-group-order.js?ver=0.2.9';
 import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.9';
 import { getContext } from '../../../st-context.js';
 import { extensionTypes } from '../../../extensions.js';
-import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.10';
+import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.9';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import {
   COMPONENT_SCOPE_CHARACTER,
@@ -185,7 +186,7 @@ import { buildDataManagementModel, clearSettingsDataCategory, formatByteSize } f
 import { buildTagCleanupImportSummary, createTagCleanupExportPackage, mergeTagCleanupImport } from './settings/tag-cleanup-transfer.js?ver=0.2.5';
 
 const EXTENSION_ID = 'st-end-component-generator';
-const EXTENSION_VERSION = '0.2.10';
+const EXTENSION_VERSION = '0.2.9';
 const UI_ASSET_REVISION = 'plugin-updates-20261113-arrow';
 const BRAND_NAME = '织幕';
 const BRAND_SUBTITLE = '外置组件生成器';
@@ -351,6 +352,7 @@ let settings = { ...DEFAULT_SETTINGS };
 let outputProtocolEditorMode = 'standard';
 let importCandidates = [];
 let importGroups = [];
+const expandedPresetGroups = new Set();
 const promptSourceCache = createPromptSourceCacheState();
 let activeWorldbookGroupIndex = null;
 let generationAbortController = null;
@@ -6952,10 +6954,11 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
     return;
   }
   const viewState = captureImportViewState();
-  const closedPresetGroups = new Set();
   $t('[data-preset-folder-id]').each(function () {
-    if (!this.open) closedPresetGroups.add(this.dataset.presetFolderId);
+    if (this.open) expandedPresetGroups.add(this.dataset.presetFolderId);
+    else expandedPresetGroups.delete(this.dataset.presetFolderId);
   });
+
   const groupsWithIndex = importGroups.map((group, groupIndex) => ({ ...group, groupIndex }));
   const presetGroups = groupsWithIndex.filter((group) => group.scope !== SOURCE_WORLDBOOK);
   const worldbookGroups = groupsWithIndex.filter((group) => group.scope === SOURCE_WORLDBOOK);
@@ -7006,16 +7009,12 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
       return `<details class="st-esg-import-item ${item.locked ? 'st-esg-import-item-locked' : ''}" data-group-index="${group.groupIndex}" data-item-index="${itemIndex}"><summary>${summary}</summary><div class="st-esg-source-detail"><div class="st-esg-card-desc">${escapeHtml(meta)}</div>${renderSourceContentEditor(item, group.groupIndex, itemIndex)}</div></details>`;
     });
     if (group.scope !== SOURCE_PRESET || !group.presetGroups?.groups?.length) return renderedItems.join('');
-    const assigned = new Set();
-    const folders = group.presetGroups.groups.map(folder => {
-      const members = group.items.map((item, index) => ({ item, index }))
-        .filter(({ item }) => group.presetGroups.prompts?.[item.sourceUid]?.groupId === folder.id);
-      if (!members.length) return '';
-      members.forEach(({ index }) => assigned.add(index));
+    return buildPresetGroupRows(group.items, group.presetGroups).map(({ folder, members }) => {
+      if (!folder) return members.map(({ index }) => renderedItems[index]).join('');
+      const folderStateKey = JSON.stringify([group.source, folder.id]);
       const enabledCount = members.filter(({ item }) => getSourceSelection(item, group)).length;
-      return '<details class="st-esg-component-folder st-esg-preset-folder' + (folder.enabled === false ? ' st-esg-component-folder-is-disabled' : '') + '" data-preset-folder-id="' + escapeHtml(folder.id) + '" ' + (closedPresetGroups.has(folder.id) ? '' : 'open') + '><summary class="st-esg-component-folder-head"><i class="fa-solid fa-chevron-right st-esg-preset-folder-caret" aria-hidden="true"></i><span class="st-esg-component-folder-title">' + escapeHtml(folder.name) + '</span><em>(' + enabledCount + '/' + members.length + ')</em><label class="st-esg-switch st-esg-switch-sm st-esg-preset-group-control"><input class="st-esg-preset-group-enabled" type="checkbox" data-preset-group-id="' + escapeHtml(folder.id) + '" aria-label="启用分组 ' + escapeHtml(folder.name) + '" ' + (folder.enabled !== false ? 'checked' : '') + ' /><span></span></label></summary><div class="st-esg-component-folder-body">' + members.map(({ index }) => renderedItems[index]).join('') + '</div></details>';
-    });
-    return folders.join('') + renderedItems.filter((html, index) => !assigned.has(index)).join('');
+      return '<details class="st-esg-component-folder st-esg-preset-folder' + (folder.enabled === false ? ' st-esg-component-folder-is-disabled' : '') + '" data-preset-folder-id="' + escapeHtml(folderStateKey) + '" ' + (expandedPresetGroups.has(folderStateKey) ? 'open' : '') + '><summary class="st-esg-component-folder-head"><i class="fa-solid fa-chevron-right st-esg-preset-folder-caret" aria-hidden="true"></i><span class="st-esg-component-folder-title">' + escapeHtml(folder.name) + '</span><em>(' + enabledCount + '/' + members.length + ')</em><label class="st-esg-switch st-esg-switch-sm st-esg-preset-group-control"><input class="st-esg-preset-group-enabled" type="checkbox" data-preset-group-id="' + escapeHtml(folder.id) + '" aria-label="启用分组 ' + escapeHtml(folder.name) + '" ' + (folder.enabled !== false ? 'checked' : '') + ' /><span></span></label></summary><div class="st-esg-component-folder-body">' + members.map(({ index }) => renderedItems[index]).join('') + '</div></details>';
+    }).join('');
   };
   const renderGroup = (group) => {
     const shouldOpen = group.uiOpen || viewState.openGroups.has(group.groupIndex) || (group.loaded && group.scope !== SOURCE_WORLDBOOK);
@@ -7087,6 +7086,10 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
     markSchemeDirty('worldbook');
     renderImportCandidates({ renderPreset: false });
     setStatus('已删除未匹配的旧方案条目记录。请覆盖保存当前方案。');
+  });
+  $t('[data-preset-folder-id]').off('toggle.stEsgPresetFold').on('toggle.stEsgPresetFold', function () {
+    if (this.open) expandedPresetGroups.add(this.dataset.presetFolderId);
+    else expandedPresetGroups.delete(this.dataset.presetFolderId);
   });
   $t('.st-esg-preset-group-control').off('.stEsgPresetGroup').on('click.stEsgPresetGroup', event => event.stopPropagation());
   $t('.st-esg-preset-group-enabled').off('.stEsgPresetGroup').on('change.stEsgPresetGroup', function () {
