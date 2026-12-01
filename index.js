@@ -1,3 +1,4 @@
+import { getPresetBatchToggle } from './ui/preset-batch-toggle.js?ver=0.2.9';
 import { buildPresetGroupRows } from './ui/preset-group-order.js?ver=0.2.9';
 import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.9';
 import { getContext } from '../../../st-context.js';
@@ -7017,7 +7018,9 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
     }).join('');
   };
   const renderGroup = (group) => {
-    return '<section class="st-esg-preset-source" data-group-index="' + group.groupIndex + '"><header class="st-esg-preset-source-head"><h3>' + escapeHtml(group.group) + '</h3><span>' + group.items.length + ' 个条目</span></header>' + renderListToolbar() + '<div class="st-esg-preset-source-list">' + groupBody(group) + '</div></section>';
+    const batch = getPresetBatchToggle(group.items, item => getSourceSelection(item, group));
+    const label = batch.enabled ? '开启全部条目' : '关闭全部条目';
+    return '<section class="st-esg-preset-source" data-group-index="' + group.groupIndex + '"><header class="st-esg-preset-source-head"><h3 title="' + escapeHtml(group.source) + '">' + escapeHtml(group.source) + '</h3><button class="menu_button menu_button_icon st-esg-secondary-action st-esg-preset-toggle-items" type="button" data-group-index="' + group.groupIndex + '" ' + (batch.items.length ? '' : 'disabled') + '><i class="fa-solid ' + (batch.enabled ? 'fa-toggle-on' : 'fa-toggle-off') + '"></i><span>' + label + '</span></button></header>' + renderListToolbar() + '<div class="st-esg-preset-source-list">' + groupBody(group) + '</div></section>';
   };
   const renderWorldbookRow = (group) => {
     const unmatchedCount = Number(group.staleEnabledCount || 0);
@@ -7089,6 +7092,16 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
   $t('[data-preset-folder-id]').off('toggle.stEsgPresetFold').on('toggle.stEsgPresetFold', function () {
     if (this.open) expandedPresetGroups.add(this.dataset.presetFolderId);
     else expandedPresetGroups.delete(this.dataset.presetFolderId);
+  });
+  $t('.st-esg-preset-toggle-items').off('.stEsgPresetBatch').on('click.stEsgPresetBatch', function () {
+    const group = importGroups[Number(this.dataset.groupIndex)];
+    if (!group) return;
+    const batch = getPresetBatchToggle(group.items, item => getSourceSelection(item, group));
+    const store = getSourceMode(group) === SOURCE_MODE_IMPORT ? settings.importSelections : settings.promptSelections;
+    batch.items.forEach(item => { store[item.key] = batch.enabled; });
+    if (getSourceMode(group) === SOURCE_MODE_PROMPT) markSchemeDirty('preset');
+    else saveSettings();
+    renderImportCandidates({ renderWorldbook: false });
   });
   $t('.st-esg-preset-group-control').off('.stEsgPresetGroup').on('click.stEsgPresetGroup', event => event.stopPropagation());
   $t('.st-esg-preset-group-enabled').off('.stEsgPresetGroup').on('change.stEsgPresetGroup', function () {

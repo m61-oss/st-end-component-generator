@@ -7,7 +7,7 @@ test('preset folders use separated cards without restyling other component folde
   const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
   assert.match(source, /st-esg-component-folder st-esg-preset-folder/);
   assert.match(style, /.st-esg-preset-folder\s*\{[^}]*margin: 10px 0[^}]*border: 1px solid[^}]*border-radius: 8px/s);
-  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-head\s*\{[^}]*min-height: 44px[^}]*font-size: 13px/s);
+  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-head\s*\{[^}]*min-height: 44px[^}]*font-size: 12px/s);
   assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-body\s*\{[^}]*padding: 6px 10px 10px/s);
 });
 
