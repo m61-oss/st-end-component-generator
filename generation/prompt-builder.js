@@ -830,8 +830,8 @@ export function stripInternalMessageFields(messages) {
   return messages;
 }
 
-export async function buildExternalStatusbarMessages({ targetWindow, context, latestMessage, taskPrompt, components, theaterComponents, promptSourceItems, worldbookSourceControlled = false, historyCleanupTags = '', historyRangeMode = CHAT_HISTORY_RANGE_VISIBLE, recentMessageCount = 10, followTavernRegex = false, getRegexedString = null, regexPlacement = null, substituteParams, taskPlacement, replaceLastUserMessageWithTask = false, omitOriginalUserMessages = false, baiBaiBook = null, qqjPromptText = '', floorVariableSnapshot = null, animaStatus = null, animaStatusMessageIndex = null, animaWorldbookEntries = [], animaYaml = null, renderTemplate = null, outputMode = 'standard', outputProtocol = {} }) {
-  const hasSelectedPromptSources = Array.isArray(promptSourceItems) && promptSourceItems.length > 0;
+export async function buildExternalStatusbarMessages({ targetWindow, context, latestMessage, taskPrompt, components, theaterComponents, promptSourceItems, worldbookSourceControlled = false, presetSourceControlled = false, historyCleanupTags = '', historyRangeMode = CHAT_HISTORY_RANGE_VISIBLE, recentMessageCount = 10, followTavernRegex = false, getRegexedString = null, regexPlacement = null, substituteParams, taskPlacement, replaceLastUserMessageWithTask = false, omitOriginalUserMessages = false, baiBaiBook = null, qqjPromptText = '', floorVariableSnapshot = null, animaStatus = null, animaStatusMessageIndex = null, animaWorldbookEntries = [], animaYaml = null, renderTemplate = null, outputMode = 'standard', outputProtocol = {} }) {
+  const hasSelectedPromptSources = presetSourceControlled || (Array.isArray(promptSourceItems) && promptSourceItems.length > 0);
   const preset = getCurrentPreset(targetWindow, context);
   const worldbooks = worldbookSourceControlled
     ? collectPromptSourceWorldbookInserts(promptSourceItems, substituteParams, animaStatus, animaYaml, animaStatusMessageIndex)
@@ -851,7 +851,7 @@ export async function buildExternalStatusbarMessages({ targetWindow, context, la
   const includeUserMessages = !omitOriginalUserMessages;
   const lastUserMessageOverride = replaceLastUserMessageWithTask ? taskContent : '';
   const selectedPromptSourceItems = dedupePromptSourceItems(promptSourceItems);
-  const sourceItems = hasSelectedPromptSources
+  const sourceItems = presetSourceControlled ? selectedPromptSourceItems : hasSelectedPromptSources
     ? mergeMissingPresetMarkers(selectedPromptSourceItems, preset, { context, latestMessage, substituteParams, lastUserMessageOverride, includeUserMessages, historyCleanupTags, historyRangeMode, recentMessageCount, followTavernRegex, getRegexedString, regexPlacement, animaStatus, animaYaml })
     : buildPresetPromptSourceItems(preset, { context, latestMessage, substituteParams, lastUserMessageOverride, includeUserMessages, historyCleanupTags, historyRangeMode, recentMessageCount, followTavernRegex, getRegexedString, regexPlacement, animaStatus, animaYaml });
   const activePromptSourceItems = dedupePromptSourceItems(sourceItems);

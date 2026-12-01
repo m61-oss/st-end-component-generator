@@ -1,3 +1,4 @@
+import { readPresetGroups } from './preset-groups.js';
 export const SOURCE_PRESET = '预设';
 export const SOURCE_WORLDBOOK = '世界书';
 export const COMPONENT_SCOPE_GLOBAL = '全局';
@@ -583,6 +584,10 @@ export function collectPresetImportGroups({ targetWindow, context, presetName = 
   if (!selected) return [];
   const candidates = [];
   const inUsePreset = (!textOf(presetName) || selected === currentPreset) ? getInUsePresetSafe(targetWindow) : null;
+  let nativeGroups = null;
+  try {
+    nativeGroups = readPresetGroups(context?.getPresetManager?.('openai')?.getCompletionPresetByName?.(selected));
+  } catch (_) {}
   if (inUsePreset) {
     const groupName = `预设：${selected}`;
     const prompts = Array.isArray(inUsePreset.prompts) ? inUsePreset.prompts : [];
@@ -623,7 +628,7 @@ export function collectPresetImportGroups({ targetWindow, context, presetName = 
         addPrompt(rawPrompt, sourceOrder);
       });
     }
-    return [{ scope: SOURCE_PRESET, group: groupName, source: selected, loaded: true, items: candidates }];
+    return [{ scope: SOURCE_PRESET, group: groupName, source: selected, loaded: true, presetGroups: readPresetGroups(inUsePreset) || nativeGroups, items: candidates }];
   }
   let preset = null;
   try { preset = targetWindow?.TavernHelper?.getPreset?.(selected) || null; } catch (_) {}
@@ -661,7 +666,7 @@ export function collectPresetImportGroups({ targetWindow, context, presetName = 
       allowEmpty: true,
     });
   });
-  return [{ scope: SOURCE_PRESET, group: `预设：${selected}`, source: selected, loaded: true, items: candidates }];
+  return [{ scope: SOURCE_PRESET, group: `预设：${selected}`, source: selected, loaded: true, presetGroups: readPresetGroups(preset) || nativeGroups, items: candidates }];
 }
 
 export function collectWorldbookImportGroups({ targetWindow, context, selectedWorldNames = [], explicitWorldbookNames = null }) {

@@ -1,6 +1,7 @@
+import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.9';
 import { getContext } from '../../../st-context.js';
 import { extensionTypes } from '../../../extensions.js';
-import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.8';
+import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.9';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import {
   COMPONENT_SCOPE_CHARACTER,
@@ -22,13 +23,13 @@ import {
   normalizeComponent,
   normalizeComponentIds,
   normalizeComponentScope,
-} from './sources/component-sources.js?ver=0.2.5';
+} from './sources/component-sources.js?ver=0.2.9';
 import { applyComponentPositionMove } from './sources/component-order.js?ver=0.2.5';
 import { extractModelIds, normalizeChatCompletionsUrl, normalizeModelsUrl } from './api/api-utils.js?ver=0.2.5';
 import { containsStatusPlaceholder, injectStatusbarText, normalizeStatusPlaceholder, restoreStatusPlaceholderState, STATUS_PLACEHOLDER_TAG } from './injection/inject-utils.js?ver=0.2.5';
 import { createInjectionUndoSnapshot, validateInjectionUndoSnapshot } from './injection/injection-undo.js?ver=0.2.5';
 import { applyMultiTaskInjection, undoMultiTaskInjection } from './injection/multi-task-injection.js?ver=0.2.5';
-import { buildExternalStatusbarMessages, createRuntimePromptDiagnostics, stripInternalMessageFields } from './generation/prompt-builder.js?ver=0.2.5';
+import { buildExternalStatusbarMessages, createRuntimePromptDiagnostics, stripInternalMessageFields } from './generation/prompt-builder.js?ver=0.2.9';
 import { ANCHOR_OUTPUT_PROTOCOL_SYSTEM_PROMPT, OUTPUT_PROTOCOL_SYSTEM_PROMPT } from './generation/output-protocol.js?ver=0.2.5';
 import { normalizeGeneratedResult } from './generation/output-result.js?ver=0.2.5';
 import { applyAnchorInsertions, buildAnchorPreviewSegments, isAnchorInsertionEnabled, locateAnchorInsertions } from './injection/anchor-insertion.js?ver=0.2.5';
@@ -60,8 +61,8 @@ import {
   collectSelectedPromptSourceItems,
   normalizePromptSourceType,
   syncPromptSelectionsFromGroups,
-} from './sources/source-selection.js?ver=0.2.5';
-import { captureSchemeSnapshot, deleteScheme, findScheme, getWorldbookSchemeSourceNames, hydrateTavernWorldbookSelections, isWorldbookSchemeSnapshotUsable, normalizeSchemeList, resolveWorldbookPromptSelectionsForLoad, saveScheme } from './settings/scheme-utils.js?ver=0.2.5';
+} from './sources/source-selection.js?ver=0.2.9';
+import { captureSchemeSnapshot, deleteScheme, findScheme, getWorldbookSchemeSourceNames, hydrateTavernWorldbookSelections, isWorldbookSchemeSnapshotUsable, normalizeSchemeList, resolveWorldbookPromptSelectionsForLoad, saveScheme } from './settings/scheme-utils.js?ver=0.2.9';
 import { applyComponentSchemeSnapshot, captureComponentSchemeSnapshot } from './settings/component-schemes.js?ver=0.2.5';
 import { readOpenAiStream } from './api/stream-utils.js?ver=0.2.5';
 import { normalizeApiRetryCount, withApiRetries } from './api/api-retry.js?ver=0.2.5';
@@ -105,7 +106,7 @@ import {
 import { createMultiTaskRunPlan, runMultiTaskQueue } from './generation/multi-task-runner.js?ver=0.2.5';
 import { createMultiTaskInjectionQueue } from './generation/multi-task-injection-queue.js?ver=0.2.5';
 import { canEnqueueTaskAutoInjection, createTaskOrderInjectionCoordinator } from './generation/multi-task-auto-injection.js?ver=0.2.5';
-import { resolveMultiTaskRuntimeSettings } from './generation/multi-task-runtime.js?ver=0.2.5';
+import { resolveMultiTaskRuntimeSettings } from './generation/multi-task-runtime.js?ver=0.2.9';
 import { renderGenerationModeSwitch, renderMultiTaskWorkspace } from './ui/multi-task-workspace.js?ver=0.2.5';
 import {
   THEATER_DEFAULT_GROUP_ID,
@@ -184,7 +185,7 @@ import { buildDataManagementModel, clearSettingsDataCategory, formatByteSize } f
 import { buildTagCleanupImportSummary, createTagCleanupExportPackage, mergeTagCleanupImport } from './settings/tag-cleanup-transfer.js?ver=0.2.5';
 
 const EXTENSION_ID = 'st-end-component-generator';
-const EXTENSION_VERSION = '0.2.8';
+const EXTENSION_VERSION = '0.2.9';
 const UI_ASSET_REVISION = 'plugin-updates-20261113-arrow';
 const BRAND_NAME = '织幕';
 const BRAND_SUBTITLE = '外置组件生成器';
@@ -2521,6 +2522,8 @@ async function buildMessages(latestMessage, sourceSettings = settings, { onDiagn
     theaterComponents,
     promptSourceItems,
     worldbookSourceControlled: true,
+    presetSourceControlled: Boolean(sourceSettings.presetGroups?.groups?.length
+      || collectPresetImportGroups({ targetWindow, context, presetName: sourceSettings.activeSourcePreset })[0]?.presetGroups?.groups?.length),
     historyCleanupTags: sourceSettings.historyCleanupRules,
     followTavernRegex: sourceSettings.followTavernRegex,
     getRegexedString,
@@ -4366,6 +4369,10 @@ async function applyPresetScheme(snapshot) {
   setSourceMode('preset', SOURCE_MODE_PROMPT);
   renderSourceModeUi();
   settings.activeSourcePreset = textOf(snapshot.activeSourcePreset);
+  const externalGroups = collectPresetImportGroups({ targetWindow, context: getContext(), presetName: settings.activeSourcePreset })[0]?.presetGroups;
+  const migratedSnapshot = migratePresetGroupSchemes([{ snapshot }], settings.activeSourcePreset, externalGroups)[0].snapshot;
+  settings.presetGroups = structuredClone(migratedSnapshot.presetGroups || null);
+  settings.presetGroupsSource = settings.activeSourcePreset;
   settings.taskPlacementEnabled = Boolean(snapshot.taskPlacementEnabled);
   settings.taskPlacementAfterSourceId = textOf(snapshot.taskPlacementAfterSourceId);
   settings.replaceLastUserMessageWithTask = Boolean(snapshot.replaceLastUserMessageWithTask);
@@ -4435,7 +4442,8 @@ function getTavernSourceSignature() {
   const worldbooks = isFollowingTavernWorldbook()
     ? collectWorldbookImportGroups({ targetWindow, context: getContext(), selectedWorldNames: getSelectedGlobalWorldbookNamesFromDom() }).map((group) => group.source)
     : [];
-  return JSON.stringify({ preset, worldbooks });
+  const presetGroups = preset ? collectPresetImportGroups({ targetWindow, context: getContext(), presetName: preset })[0]?.presetGroups : null;
+  return JSON.stringify({ preset, worldbooks, presetGroups });
 }
 
 function invalidateWorldbookSourceCache(worldbookName) {
@@ -6288,6 +6296,20 @@ function reconcileLoadedPresetGroups(groups) {
     .filter((group) => group?.scope === SOURCE_PRESET && group.loaded === true && Array.isArray(group.items));
   let changed = false;
   for (const group of presetGroups) {
+    const migrated = migratePresetGroupSchemes(settings.presetSchemes, group.source, group.presetGroups);
+    if (migrated.some((scheme, index) => scheme !== settings.presetSchemes[index])) {
+      settings.presetSchemes = migrated;
+      changed = true;
+    }
+    if (group.source === settings.activeSourcePreset) {
+      if (isFollowingTavernPreset() || settings.presetGroupsSource !== group.source) {
+        const scheme = findScheme(settings.presetSchemes, getActiveSchemeId('preset'));
+        settings.presetGroups = structuredClone(isFollowingTavernPreset() ? group.presetGroups : scheme?.snapshot?.presetGroups ?? group.presetGroups);
+        settings.presetGroupsSource = group.source;
+        changed = true;
+      }
+      group.presetGroups = settings.presetGroups;
+    }
     const current = reconcilePresetEntryRecords(getPresetRecordStores(), group.source, group.items);
     if (current.changed) {
       Object.assign(settings, current.stores);
@@ -6443,7 +6465,7 @@ async function ensurePromptSourceItemsForGeneration({ chat = null, animaWorldboo
       ...importGroups
         .filter((group) => !isWorldbookGroup(group) && group.loaded)
         .flatMap((group) => group.items || [])
-        .filter((item) => item?.enabled !== false),
+        .filter((item) => item?.enabled !== false && isPresetGroupEnabled(settings.presetGroups, item)),
     ]
     : selected;
   const context = getContext();
@@ -6930,6 +6952,10 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
     return;
   }
   const viewState = captureImportViewState();
+  const closedPresetGroups = new Set();
+  $t('[data-preset-folder-id]').each(function () {
+    if (!this.open) closedPresetGroups.add(this.dataset.presetFolderId);
+  });
   const groupsWithIndex = importGroups.map((group, groupIndex) => ({ ...group, groupIndex }));
   const presetGroups = groupsWithIndex.filter((group) => group.scope !== SOURCE_WORLDBOOK);
   const worldbookGroups = groupsWithIndex.filter((group) => group.scope === SOURCE_WORLDBOOK);
@@ -6956,7 +6982,7 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
     if (group.error) return `<div class="st-esg-empty st-esg-empty-small">${escapeHtml(group.error)}</div>`;
     if (!group.loaded) return '<div class="st-esg-empty st-esg-empty-small">展开后才加载条目，避免刷新卡顿。</div>';
     if (!group.items.length) return '<div class="st-esg-empty st-esg-empty-small">没有可导入条目</div>';
-    return group.items.map((item, itemIndex) => {
+    const renderedItems = group.items.map((item, itemIndex) => {
       const checked = getSourceSelection(item, group);
       const isWorldbookItem = group.scope === SOURCE_WORLDBOOK;
       const isPromptEditing = getSourceMode(group) === SOURCE_MODE_PROMPT;
@@ -6978,7 +7004,17 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
         : '';
       const summary = `${summaryLabel}${modifiedMark}${worldbookMode}<button class="menu_button st-esg-source-expand" type="button" title="展开内容"><i class="fa-solid fa-chevron-down"></i></button>`;
       return `<details class="st-esg-import-item ${item.locked ? 'st-esg-import-item-locked' : ''}" data-group-index="${group.groupIndex}" data-item-index="${itemIndex}"><summary>${summary}</summary><div class="st-esg-source-detail"><div class="st-esg-card-desc">${escapeHtml(meta)}</div>${renderSourceContentEditor(item, group.groupIndex, itemIndex)}</div></details>`;
-    }).join('');
+    });
+    if (group.scope !== SOURCE_PRESET || !group.presetGroups?.groups?.length) return renderedItems.join('');
+    const assigned = new Set();
+    const folders = group.presetGroups.groups.map(folder => {
+      const members = group.items.map((item, index) => ({ item, index }))
+        .filter(({ item }) => group.presetGroups.prompts?.[item.sourceUid]?.groupId === folder.id);
+      if (!members.length) return '';
+      members.forEach(({ index }) => assigned.add(index));
+      return '<details class="st-esg-component-folder' + (folder.enabled === false ? ' st-esg-component-folder-is-disabled' : '') + '" data-preset-folder-id="' + escapeHtml(folder.id) + '" ' + (closedPresetGroups.has(folder.id) ? '' : 'open') + '><summary class="st-esg-component-folder-head"><span class="st-esg-component-folder-title">' + escapeHtml(folder.name) + '</span><em>' + members.length + ' 条</em><label class="st-esg-switch st-esg-switch-sm st-esg-preset-group-control"><input class="st-esg-preset-group-enabled" type="checkbox" data-preset-group-id="' + escapeHtml(folder.id) + '" aria-label="启用分组 ' + escapeHtml(folder.name) + '" ' + (folder.enabled !== false ? 'checked' : '') + ' /><span></span></label><i class="fa-solid fa-chevron-down st-esg-component-folder-caret"></i></summary><div class="st-esg-component-folder-body">' + members.map(({ index }) => renderedItems[index]).join('') + '</div></details>';
+    });
+    return folders.join('') + renderedItems.filter((html, index) => !assigned.has(index)).join('');
   };
   const renderGroup = (group) => {
     const shouldOpen = group.uiOpen || viewState.openGroups.has(group.groupIndex) || (group.loaded && group.scope !== SOURCE_WORLDBOOK);
@@ -7050,6 +7086,14 @@ function renderImportCandidates({ renderPreset = true, renderWorldbook = true } 
     markSchemeDirty('worldbook');
     renderImportCandidates({ renderPreset: false });
     setStatus('已删除未匹配的旧方案条目记录。请覆盖保存当前方案。');
+  });
+  $t('.st-esg-preset-group-control').off('.stEsgPresetGroup').on('click.stEsgPresetGroup', event => event.stopPropagation());
+  $t('.st-esg-preset-group-enabled').off('.stEsgPresetGroup').on('change.stEsgPresetGroup', function () {
+    const folder = settings.presetGroups?.groups?.find(group => group.id === this.dataset.presetGroupId);
+    if (!folder) return;
+    folder.enabled = this.checked;
+    markSchemeDirty('preset');
+    renderImportCandidates({ renderWorldbook: false });
   });
   $t('.st-esg-import-check, .st-esg-source-enabled').off('.stEsgSource');
   $t('.st-esg-import-check, .st-esg-source-enabled').on('click.stEsgSource', (event) => event.stopPropagation());
@@ -7519,6 +7563,12 @@ async function ensureRuntimePromptSourceItemsForGeneration(runtimeSettings, { ch
     ...collectPresetImportGroups({ targetWindow, context, presetName }),
     ...worldbookGroups,
   ];
+  for (const group of groups.filter(group => group.scope === SOURCE_PRESET)) {
+    if (!presetFollowsTavern) {
+      const snapshot = migratePresetGroupSchemes([{ snapshot: runtimeSettings }], presetName, group.presetGroups)[0].snapshot;
+      group.presetGroups = snapshot.presetGroups || null;
+    }
+  }
   const selected = collectSelectedPromptSourceItems(
     groups,
     runtimeSettings.promptSelections || {},

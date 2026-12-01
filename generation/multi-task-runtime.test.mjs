@@ -102,3 +102,12 @@ test('API, task instruction, and component schemes are required and stale ids fa
     (error) => error.code === 'unknown-preset-scheme',
   );
 });
+
+test('legacy task preset never inherits group switches from another editor scheme', () => {
+  const source = base();
+  source.presetGroups = { groups: [{ id: 'other', enabled: false }], prompts: {} };
+  const runtime = resolveMultiTaskRuntimeSettings(source, {
+    id: 'task-1', apiSchemeId: 'api-1', taskSchemeId: 'task-prompt-1', componentSchemeId: 'component-1', presetSchemeId: 'preset-1',
+  }, schemes());
+  assert.equal(runtime.presetGroups, undefined);
+});

@@ -174,6 +174,7 @@ export function captureSchemeSnapshot(type, settings, groups = [], options = {})
     const keys = groupKeys(groups, (group) => !isWorldbookGroup(group));
     return {
       activeSourcePreset: settings.activeSourcePreset || '',
+      presetGroups: settings.presetGroups ? clone(settings.presetGroups) : null,
       // A scheme is the editable prompt configuration. Import mode is a temporary
       // component-library view and must never become part of the saved scheme state.
       sourceMode: 'prompt',

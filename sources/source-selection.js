@@ -1,3 +1,4 @@
+import { isPresetGroupEnabled } from './preset-groups.js';
 export function normalizePromptSourceType(source) {
   const value = typeof source === 'object' && source !== null ? source.scope : source;
   return value === 'worldbook' || value === '世界书' ? 'worldbook' : 'preset';
@@ -51,6 +52,7 @@ export function collectSelectedPromptSourceItems(groups, promptSelections = {}, 
     if (!group?.loaded || !Array.isArray(group.items)) continue;
     for (const item of group.items) {
       if (!item?.key) continue;
+      if (group.scope === '预设' && !isPresetGroupEnabled(group.presetGroups, item)) continue;
       const sourceItem = withOverride(item);
       if (!String(sourceItem?.content ?? '').trim() && !String(sourceItem?.markerType ?? '').trim() && sourceItem?.allowEmpty !== true) continue;
       const resolvedSelection = isSelected ? isSelected(item, group) : undefined;

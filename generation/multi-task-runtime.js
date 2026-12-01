@@ -38,6 +38,7 @@ function applyPreset(runtime, scheme) {
     ...runtime,
     ...snapshot,
     presetRuntimeMode: 'scheme',
+    presetGroups: snapshot.presetGroups,
     presetSchemeId: scheme.id,
     promptSelections: { ...(runtime.promptSelections || {}), ...(snapshot.promptSelections || {}) },
     sourceContentOverrides: { ...(runtime.sourceContentOverrides || {}), ...(snapshot.sourceContentOverrides || {}) },
