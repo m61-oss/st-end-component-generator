@@ -7,8 +7,8 @@ test('preset folders use separated cards without restyling other component folde
   const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
   assert.match(source, /st-esg-component-folder st-esg-preset-folder/);
   assert.match(style, /.st-esg-preset-folder\s*\{[^}]*margin: (?:8|10)px 0[^}]*border: 1px solid[^}]*border-radius: 8px/s);
-  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-head\s*\{[^}]*min-height: 36px[^}]*font-size: 12px/s);
-  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-body\s*\{[^}]*padding: 2px 6px 6px/s);
+  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-head\s*\{[^}]*min-height: 30px[^}]*font-size: 12px/s);
+  assert.match(style, /.st-esg-preset-folder > .st-esg-component-folder-body\s*\{[^}]*padding: 0 4px 4px/s);
 });
 
 test('folders default closed and expansion state lives only in page memory', async () => {

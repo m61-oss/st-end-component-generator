@@ -2158,17 +2158,17 @@ details.st-esg-import-item[open] .st-esg-source-expand i { transform: rotate(180
 
 .st-esg-preset-folder { margin: 10px 0; border: 1px solid var(--esg-border); border-radius: 8px; background: var(--esg-bg-card); overflow: hidden; }
 .st-esg-preset-folder + .st-esg-preset-folder { border-top: 1px solid var(--esg-border); }
-.st-esg-preset-folder > .st-esg-component-folder-head { grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 7px; box-sizing: border-box; min-height: 36px; padding: 6px 10px; font-size: 12px; }
+.st-esg-preset-folder > .st-esg-component-folder-head { grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 7px; box-sizing: border-box; min-height: 30px; padding: 3px 8px; font-size: 12px; }
 .st-esg-preset-folder > .st-esg-component-folder-head .st-esg-component-folder-title { font-weight: 550; white-space: normal; overflow-wrap: anywhere; }
 .st-esg-preset-folder > .st-esg-component-folder-head em { font-size: 12px; }
 .st-esg-preset-folder-caret { color: var(--esg-text-muted); font-size: 13px; transition: transform 140ms ease; }
 .st-esg-preset-folder[open] > summary .st-esg-preset-folder-caret { transform: rotate(90deg); }
-.st-esg-preset-folder > .st-esg-component-folder-body { padding: 2px 6px 6px; background: var(--esg-bg-card); }
+.st-esg-preset-folder > .st-esg-component-folder-body { padding: 0 4px 4px; background: var(--esg-bg-card); }
 .st-esg-preset-folder > .st-esg-component-folder-body > .st-esg-import-item { margin: 0; border-radius: 0; }
 .st-esg-preset-folder > summary:focus-visible { outline: 2px solid var(--esg-text-main); outline-offset: -3px; }
 @media (max-width: 480px) {
-  .st-esg-preset-folder > .st-esg-component-folder-head { gap: 6px; padding: 6px 8px; }
-  .st-esg-preset-folder > .st-esg-component-folder-body { padding: 2px 5px 6px; }
+  .st-esg-preset-folder > .st-esg-component-folder-head { gap: 6px; padding: 3px 6px; }
+  .st-esg-preset-folder > .st-esg-component-folder-body { padding: 0 4px 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .st-esg-preset-folder-caret { transition: none; }
@@ -2196,15 +2196,16 @@ details.st-esg-import-item[open] .st-esg-source-expand i { transform: rotate(180
 .st-esg-import-group-title { font-size: var(--esg-list-group-font-size); }
 #st-esg-dialog .st-esg-component-item-head,
 #st-esg-dialog details.st-esg-import-item > summary,
-#st-esg-dialog .st-esg-worldbook-row { box-sizing: border-box; min-height: 34px; height: auto; padding: 3px 8px; gap: 5px; line-height: 1.3; }
-#st-esg-dialog .st-esg-component-folder:not(.st-esg-preset-folder) > .st-esg-component-folder-head { box-sizing: border-box; min-height: 34px; padding: 3px 8px; gap: 5px; }
+#st-esg-dialog .st-esg-worldbook-row { box-sizing: border-box; min-height: 28px; height: auto; padding: 1px 6px; gap: 4px; line-height: 1.2; }
+
+#st-esg-dialog .st-esg-component-folder:not(.st-esg-preset-folder) > .st-esg-component-folder-head { box-sizing: border-box; min-height: 30px; padding: 3px 8px; gap: 4px; }
 .st-esg-preset-source-head { padding: 6px 0; margin-bottom: 6px; gap: 8px; }
 .st-esg-preset-folder { margin: 8px 0; border-radius: 6px; }
 .st-esg-preset-folder + .st-esg-import-item,
-.st-esg-import-item + .st-esg-preset-folder { margin-top: 10px; }
-#st-esg-dialog :is(.st-esg-import-item, .st-esg-component-item, .st-esg-component-folder) .st-esg-switch-sm { min-height: 28px; align-items: center; }
+.st-esg-import-item + .st-esg-preset-folder { margin-top: 6px; }
+#st-esg-dialog :is(.st-esg-import-item, .st-esg-component-item, .st-esg-component-folder) .st-esg-switch-sm { min-height: 24px; align-items: center; }
 #st-esg-dialog :is(.st-esg-import-item, .st-esg-component-item, .st-esg-component-folder) .st-esg-switch-sm > span { width: 24px; height: 14px; }
 #st-esg-dialog :is(.st-esg-import-item, .st-esg-component-item, .st-esg-component-folder) .st-esg-switch-sm > span::after { top: 2px; left: 2px; width: 8px; height: 8px; }
 #st-esg-dialog :is(.st-esg-import-item, .st-esg-component-item, .st-esg-component-folder) .st-esg-switch-sm input:checked + span::after { transform: translateX(10px); }
-#st-esg-dialog .st-esg-source-expand { width: 28px; min-width: 28px; height: 28px; font-size: 10px; }
+#st-esg-dialog .st-esg-source-expand { width: 24px; min-width: 24px; height: 24px; font-size: 10px; }
 .st-esg-preset-folder-caret { font-size: 10px; }
