@@ -6860,6 +6860,26 @@ async function readWorldbookItemsForGroup(group) {
   }
 }
 
+async function changeSourcePreset(presetName) {
+  settings.activeSourcePreset = presetName;
+  settings.promptSelections = clearImportSelectionsForScope(settings.promptSelections, COMPONENT_SCOPE_PRESET);
+  settings.importSelections = clearImportSelectionsForScope(settings.importSelections, COMPONENT_SCOPE_PRESET);
+  settings.sourceContentOverrides = clearImportSelectionsForScope(settings.sourceContentOverrides, COMPONENT_SCOPE_PRESET);
+  const nativeGroup = collectPresetImportGroups({ targetWindow, context: getContext(), presetName })[0];
+  settings.presetGroups = structuredClone(nativeGroup?.presetGroups || null);
+  settings.presetGroupsSource = presetName;
+  settings.taskPlacementEnabled = DEFAULT_SETTINGS.taskPlacementEnabled;
+  settings.taskPlacementAfterSourceId = DEFAULT_SETTINGS.taskPlacementAfterSourceId;
+  settings.replaceLastUserMessageWithTask = DEFAULT_SETTINGS.replaceLastUserMessageWithTask;
+  settings.omitOriginalUserMessages = DEFAULT_SETTINGS.omitOriginalUserMessages;
+  $t('#st-esg-task-placement-enabled').prop('checked', settings.taskPlacementEnabled);
+  $t('#st-esg-replace-last-user-message').prop('checked', settings.replaceLastUserMessageWithTask);
+  $t('#st-esg-omit-original-user-messages').prop('checked', settings.omitOriginalUserMessages);
+  if (getSourceMode('preset') === SOURCE_MODE_PROMPT) markSchemeDirty('preset');
+  else saveSettings();
+  await scanImportCandidates({ explicitPresetName: presetName });
+}
+
 async function scanImportCandidates({ explicitPresetName = '' } = {}) {
   const context = getContext();
   const cachedWorldbookGroups = new Map(importGroups
@@ -9286,7 +9306,7 @@ function bindPanelEvents() {
     if (!$(this).prop('checked')) return;
     void changeSourceMode('worldbook', String($(this).val()));
   });
-  $t('#st-esg-source-preset').on('change', function () { const presetName = String($(this).val() || ''); settings.activeSourcePreset = presetName; if (getSourceMode('preset') === SOURCE_MODE_PROMPT) markSchemeDirty('preset'); else saveSettings(); scanImportCandidates({ explicitPresetName: presetName }); });
+  $t('#st-esg-source-preset').on('change', function () { void changeSourcePreset(String($(this).val() || '')); });
   $t('#st-esg-export-current-preset').on('click', () => { void exportCurrentEditedPreset(); });
   $t('.st-esg-panel-body').off('click.stEsgSourceImport').on('click.stEsgSourceImport', '#st-esg-import-preset-components', () => importCheckedCandidates('preset')).on('click.stEsgSourceImport', '#st-esg-import-worldbook-components', () => importCheckedCandidates('worldbook'));
   $t('#st-esg-copy-prompt-log').on('click', async () => {
