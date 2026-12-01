@@ -1779,18 +1779,26 @@ details.st-esg-import-item[open] .st-esg-source-expand i { transform: rotate(180
 
 /* Focused task navigation: each page owns one workflow instead of a mixed settings drawer. */
 .st-esg-tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 2fr 4fr 2fr 3fr 4fr 3fr 4fr;
+  container-type: inline-size;
   align-items: stretch;
+  gap: 2px;
+  min-width: 0;
   overflow: visible;
 }
 
 .st-esg-tab {
-  flex: 1 1 auto;
-  min-width: min-content;
+  min-width: 0;
   box-sizing: border-box;
-  padding-inline: 8px;
+  padding-inline: clamp(0px, .6cqw, 6px);
+  gap: clamp(1px, .5cqw, 5px);
+  font-size: clamp(9px, 3.2cqw, 12px);
   white-space: nowrap;
+}
+.st-esg-tab > span { min-width: 0; white-space: nowrap; }
+@container (max-width: 620px) {
+  .st-esg-tab i { display: none; }
 }
 
 .st-esg-tab-panel[data-tab-panel="task"] .st-esg-card,
@@ -1813,19 +1821,14 @@ details.st-esg-import-item[open] .st-esg-source-expand i { transform: rotate(180
 
 @media (max-width: 640px) {
   .st-esg-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 4px;
-    margin: 8px -2px 10px;
-    padding: 4px;
+    gap: 1px;
+    margin: 8px 0 10px;
+    padding: 2px;
   }
 
   .st-esg-tab {
-    min-width: min-content;
-    box-sizing: border-box;
     min-height: 30px;
-    padding-inline: 4px;
+    padding-inline: 0;
   }
 
   .st-esg-tab i { display: none; }
