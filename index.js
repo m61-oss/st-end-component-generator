@@ -1,9 +1,9 @@
-import { getPresetBatchToggle } from './ui/preset-batch-toggle.js?ver=0.2.11';
-import { buildPresetGroupRows } from './ui/preset-group-order.js?ver=0.2.11';
-import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.11';
+import { getPresetBatchToggle } from './ui/preset-batch-toggle.js?ver=0.2.12';
+import { buildPresetGroupRows } from './ui/preset-group-order.js?ver=0.2.12';
+import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.12';
 import { getContext } from '../../../st-context.js';
 import { extensionTypes } from '../../../extensions.js';
-import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.11';
+import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.12';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import {
   COMPONENT_SCOPE_CHARACTER,
@@ -25,13 +25,13 @@ import {
   normalizeComponent,
   normalizeComponentIds,
   normalizeComponentScope,
-} from './sources/component-sources.js?ver=0.2.11';
+} from './sources/component-sources.js?ver=0.2.12';
 import { applyComponentPositionMove } from './sources/component-order.js?ver=0.2.5';
 import { extractModelIds, normalizeChatCompletionsUrl, normalizeModelsUrl } from './api/api-utils.js?ver=0.2.5';
 import { containsStatusPlaceholder, injectStatusbarText, normalizeStatusPlaceholder, restoreStatusPlaceholderState, STATUS_PLACEHOLDER_TAG } from './injection/inject-utils.js?ver=0.2.5';
 import { createInjectionUndoSnapshot, validateInjectionUndoSnapshot } from './injection/injection-undo.js?ver=0.2.5';
 import { applyMultiTaskInjection, undoMultiTaskInjection } from './injection/multi-task-injection.js?ver=0.2.5';
-import { buildExternalStatusbarMessages, createRuntimePromptDiagnostics, stripInternalMessageFields } from './generation/prompt-builder.js?ver=0.2.11';
+import { buildExternalStatusbarMessages, createRuntimePromptDiagnostics, stripInternalMessageFields } from './generation/prompt-builder.js?ver=0.2.12';
 import { ANCHOR_OUTPUT_PROTOCOL_SYSTEM_PROMPT, OUTPUT_PROTOCOL_SYSTEM_PROMPT } from './generation/output-protocol.js?ver=0.2.5';
 import { normalizeGeneratedResult } from './generation/output-result.js?ver=0.2.5';
 import { applyAnchorInsertions, buildAnchorPreviewSegments, isAnchorInsertionEnabled, locateAnchorInsertions } from './injection/anchor-insertion.js?ver=0.2.5';
@@ -63,8 +63,8 @@ import {
   collectSelectedPromptSourceItems,
   normalizePromptSourceType,
   syncPromptSelectionsFromGroups,
-} from './sources/source-selection.js?ver=0.2.11';
-import { captureSchemeSnapshot, deleteScheme, findScheme, getWorldbookSchemeSourceNames, hydrateTavernWorldbookSelections, isWorldbookSchemeSnapshotUsable, normalizeSchemeList, resolveWorldbookPromptSelectionsForLoad, saveScheme } from './settings/scheme-utils.js?ver=0.2.11';
+} from './sources/source-selection.js?ver=0.2.12';
+import { captureSchemeSnapshot, deleteScheme, findScheme, getWorldbookSchemeSourceNames, hydrateTavernWorldbookSelections, isWorldbookSchemeSnapshotUsable, normalizeSchemeList, resolveWorldbookPromptSelectionsForLoad, saveScheme } from './settings/scheme-utils.js?ver=0.2.12';
 import { applyComponentSchemeSnapshot, captureComponentSchemeSnapshot } from './settings/component-schemes.js?ver=0.2.5';
 import { readOpenAiStream } from './api/stream-utils.js?ver=0.2.5';
 import { normalizeApiRetryCount, withApiRetries } from './api/api-retry.js?ver=0.2.5';
@@ -108,7 +108,7 @@ import {
 import { createMultiTaskRunPlan, runMultiTaskQueue } from './generation/multi-task-runner.js?ver=0.2.5';
 import { createMultiTaskInjectionQueue } from './generation/multi-task-injection-queue.js?ver=0.2.5';
 import { canEnqueueTaskAutoInjection, createTaskOrderInjectionCoordinator } from './generation/multi-task-auto-injection.js?ver=0.2.5';
-import { resolveMultiTaskRuntimeSettings } from './generation/multi-task-runtime.js?ver=0.2.11';
+import { resolveMultiTaskRuntimeSettings } from './generation/multi-task-runtime.js?ver=0.2.12';
 import { renderGenerationModeSwitch, renderMultiTaskWorkspace } from './ui/multi-task-workspace.js?ver=0.2.5';
 import {
   THEATER_DEFAULT_GROUP_ID,
@@ -187,7 +187,7 @@ import { buildDataManagementModel, clearSettingsDataCategory, formatByteSize } f
 import { buildTagCleanupImportSummary, createTagCleanupExportPackage, mergeTagCleanupImport } from './settings/tag-cleanup-transfer.js?ver=0.2.5';
 
 const EXTENSION_ID = 'st-end-component-generator';
-const EXTENSION_VERSION = '0.2.11';
+const EXTENSION_VERSION = '0.2.12';
 const UI_ASSET_REVISION = 'single-row-navigation-20261202';
 const BRAND_NAME = '织幕';
 const BRAND_SUBTITLE = '外置组件生成器';
@@ -300,6 +300,7 @@ const DEFAULT_SETTINGS = {
   ballDock: 'none',
   qrGenerateEnabled: false,
   qrInjectEnabled: false,
+  qrUndoEnabled: false,
   messageFloorPanelEnabled: true,
   messageFloorPanelDefaultApplied: false,
   theme: 'dark',
@@ -621,6 +622,13 @@ function getQuickReplyShortcutEntries() {
       message: '注入组件快捷操作',
       action: 'inject',
     },
+    {
+      enabled: settings.qrUndoEnabled,
+      label: '撤回注入',
+      title: '撤回注入',
+      message: '撤回注入快捷操作',
+      action: 'undo',
+    },
   ];
 }
 
@@ -628,11 +636,12 @@ function updateQuickReplyShortcutActions() {
   targetWindow[QR_SHORTCUT_ACTIONS_KEY] = {
     generate: () => settings.generationMode === 'multi' ? generateMultiTasks() : generateStatusbar('quickReply'),
     inject: () => settings.generationMode === 'multi' ? injectMultiTasks() : injectGeneratedStatusbar(),
+    undo: () => settings.generationMode === 'multi' ? undoMultiTaskInjections() : undoLatestInjection(),
   };
 }
 
 async function syncQuickReplyShortcuts({ attempt = 0, notifyOnUnavailable = false } = {}) {
-  const enabled = settings.enabled && (settings.qrGenerateEnabled || settings.qrInjectEnabled);
+  const enabled = settings.enabled && (settings.qrGenerateEnabled || settings.qrInjectEnabled || settings.qrUndoEnabled);
   const quickReplyApi = getQuickReplyApi();
   if (!enabled) {
     if (quickReplyApi?.removeGlobalSet) quickReplyApi.removeGlobalSet(QR_SHORTCUT_SET_NAME);
@@ -652,7 +661,7 @@ async function syncQuickReplyShortcuts({ attempt = 0, notifyOnUnavailable = fals
   try {
     updateQuickReplyShortcutActions();
     if (!quickReplyApi.getSetByName(QR_SHORTCUT_SET_NAME)) await quickReplyApi.createSet(QR_SHORTCUT_SET_NAME);
-    if (!settings.enabled || !(settings.qrGenerateEnabled || settings.qrInjectEnabled)) {
+    if (!settings.enabled || !(settings.qrGenerateEnabled || settings.qrInjectEnabled || settings.qrUndoEnabled)) {
       quickReplyApi.removeGlobalSet?.(QR_SHORTCUT_SET_NAME);
       return true;
     }
@@ -926,6 +935,7 @@ function loadSettings() {
   settings.animaStatusAfterMessageEnabled = Boolean(settings.animaStatusAfterMessageEnabled);
   settings.qrGenerateEnabled = Boolean(settings.qrGenerateEnabled);
   settings.qrInjectEnabled = Boolean(settings.qrInjectEnabled);
+  settings.qrUndoEnabled = Boolean(settings.qrUndoEnabled);
   if (!Object.prototype.hasOwnProperty.call(storedSettings, 'messageFloorPanelDefaultApplied')) {
     settings.messageFloorPanelEnabled = true;
     settings.messageFloorPanelDefaultApplied = true;
@@ -9092,7 +9102,7 @@ function renderPluginPanel() {
   if (runtimePanel) {
     const shortcutDetails = targetDoc.createElement('details');
     shortcutDetails.className = 'st-esg-card st-esg-collapsible st-esg-shortcut-settings';
-    shortcutDetails.innerHTML = '<summary class="st-esg-collapsible-summary">界面与快捷入口</summary><div class="st-esg-collapsible-body"><label class="st-esg-checkbox"><input id="st-esg-ball-visible" type="checkbox" /><span>悬浮球</span></label><div class="st-esg-ball-controls"><label class="st-esg-range-control"><span>大小 <output id="st-esg-ball-size-value">38px</output></span><input id="st-esg-ball-size" type="range" min="28" max="72" step="1" /></label><label class="st-esg-range-control"><span>透明度 <output id="st-esg-ball-opacity-value">82%</output></span><input id="st-esg-ball-opacity" type="range" min="20" max="100" step="1" /></label><label class="st-esg-checkbox st-esg-ball-animation-toggle"><input id="st-esg-ball-animation-enabled" type="checkbox" /><span>状态动画</span></label><label class="st-esg-checkbox"><input id="st-esg-ball-snap-enabled" type="checkbox" /><span>贴边吸附</span></label></div><label class="st-esg-checkbox"><input id="st-esg-qr-generate-enabled" type="checkbox" /><span>QR 栏显示“点击生成”</span></label><label class="st-esg-checkbox"><input id="st-esg-qr-inject-enabled" type="checkbox" /><span>QR 栏显示“点击注入”</span></label><label class="st-esg-checkbox st-esg-floor-panel-setting"><input id="st-esg-message-floor-panel-enabled" type="checkbox" /><span>最新楼层面板</span></label></div>';
+    shortcutDetails.innerHTML = '<summary class="st-esg-collapsible-summary">界面与快捷入口</summary><div class="st-esg-collapsible-body"><label class="st-esg-checkbox"><input id="st-esg-ball-visible" type="checkbox" /><span>悬浮球</span></label><div class="st-esg-ball-controls"><label class="st-esg-range-control"><span>大小 <output id="st-esg-ball-size-value">38px</output></span><input id="st-esg-ball-size" type="range" min="28" max="72" step="1" /></label><label class="st-esg-range-control"><span>透明度 <output id="st-esg-ball-opacity-value">82%</output></span><input id="st-esg-ball-opacity" type="range" min="20" max="100" step="1" /></label><label class="st-esg-checkbox st-esg-ball-animation-toggle"><input id="st-esg-ball-animation-enabled" type="checkbox" /><span>状态动画</span></label><label class="st-esg-checkbox"><input id="st-esg-ball-snap-enabled" type="checkbox" /><span>贴边吸附</span></label></div><label class="st-esg-checkbox"><input id="st-esg-qr-generate-enabled" type="checkbox" /><span>QR 栏显示“点击生成”</span></label><label class="st-esg-checkbox"><input id="st-esg-qr-inject-enabled" type="checkbox" /><span>QR 栏显示“点击注入”</span></label><label class="st-esg-checkbox"><input id="st-esg-qr-undo-enabled" type="checkbox" /><span>QR 栏显示“撤回注入”</span></label><label class="st-esg-checkbox st-esg-floor-panel-setting"><input id="st-esg-message-floor-panel-enabled" type="checkbox" /><span>最新楼层面板</span></label></div>';
     runtimePanel.appendChild(shortcutDetails);
   }
   if (runtimePanel) {
@@ -9240,6 +9250,7 @@ function bindPanelEvents() {
   if (floatingBallControls) floatingBallControls.hidden = !settings.ballVisible;
   $t('#st-esg-qr-generate-enabled').prop('checked', settings.qrGenerateEnabled);
   $t('#st-esg-qr-inject-enabled').prop('checked', settings.qrInjectEnabled);
+  $t('#st-esg-qr-undo-enabled').prop('checked', settings.qrUndoEnabled);
   $t('#st-esg-message-floor-panel-enabled').prop('checked', settings.messageFloorPanelEnabled);
   renderGenerationSettings();
   renderHistoryRangeUi();
@@ -9406,6 +9417,11 @@ function bindPanelEvents() {
   });
   targetDoc.getElementById('st-esg-qr-inject-enabled')?.addEventListener('change', function () {
     settings.qrInjectEnabled = Boolean(this.checked);
+    saveSettings();
+    void syncQuickReplyShortcuts({ notifyOnUnavailable: true });
+  });
+  targetDoc.getElementById('st-esg-qr-undo-enabled')?.addEventListener('change', function () {
+    settings.qrUndoEnabled = Boolean(this.checked);
     saveSettings();
     void syncQuickReplyShortcuts({ notifyOnUnavailable: true });
   });
