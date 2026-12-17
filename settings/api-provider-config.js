@@ -41,8 +41,8 @@ export function createApiProviderPayload(source = {}) {
   const config = applyApiProviderConfig(source);
   const payload = {
     chat_completion_source: config.apiSource,
-    secret_id: config.apiSecretId || undefined,
   };
+  if (config.apiSource !== 'vertexai' && config.apiSecretId) payload.secret_id = config.apiSecretId;
   if (config.apiSource === 'vertexai') {
     payload.vertexai_auth_mode = config.vertexaiAuthMode;
     payload.vertexai_region = config.vertexaiRegion;

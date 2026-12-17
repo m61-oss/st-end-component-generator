@@ -23,3 +23,9 @@ test('Vertex AI keeps the manual model field visible without exposing custom mod
   assert.match(renderApiModeUi, /st-esg-api-custom-fields[\s\S]*?source\.apiSource !== 'custom'/);
   assert.match(renderApiModeUi, /st-esg-api-model-field[\s\S]*?mode !== 'custom' \|\| \(source\.apiSource !== 'custom' && source\.apiSource !== 'vertexai'\)/);
 });
+
+test('Vertex AI settings do not render or require selecting a Tavern secret', () => {
+  assert.doesNotMatch(indexSource, /id="st-esg-api-secret-id"/);
+  assert.doesNotMatch(indexSource, /refreshVertexSecretOptions/);
+  assert.doesNotMatch(indexSource, /Vertex AI 酒馆密钥/);
+});

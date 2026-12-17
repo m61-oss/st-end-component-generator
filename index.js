@@ -2963,15 +2963,6 @@ async function generateStatusbar(entryType = 'manual', targetMessageIndex = null
       notifyStatus(error.message, 'warning');
       return '';
     }
-    if (apiMode === 'custom' && providerConfig.apiSource === 'vertexai' && !providerConfig.apiSecretId) {
-      const error = new Error('请先在“API 配置”里选择 Vertex AI 酒馆密钥。');
-      logAutomaticGenerationStage('generation-error');
-      if (!floorGeneration || isCurrentMessageFloorPanelGeneration(floorGeneration.generation, floorGeneration.target)) {
-        recordGenerationError('生成', error);
-      }
-      notifyStatus(error.message, 'warning');
-      return '';
-    }
     if (apiMode === 'tavern' && !settings.tavernProfile) {
       const error = new Error('请先选择酒馆预设。');
       logAutomaticGenerationStage('generation-error');
@@ -4338,7 +4329,6 @@ function applyApiScheme(snapshot) {
   $t('#st-esg-api-key').val(settings.apiKey);
   $t('#st-esg-api-model').val(settings.apiModel);
   $t('#st-esg-api-source').val(settings.apiSource);
-  $t('#st-esg-api-secret-id').val(settings.apiSecretId);
   $t('#st-esg-vertexai-auth-mode').val(settings.vertexaiAuthMode);
   $t('#st-esg-vertexai-region').val(settings.vertexaiRegion);
   $t('#st-esg-vertexai-project-id').val(settings.vertexaiExpressProjectId);
@@ -4370,27 +4360,8 @@ function renderApiModeUi() {
   $t('#st-esg-vertexai-auth-mode').val(source.vertexaiAuthMode);
   $t('#st-esg-vertexai-region').val(source.vertexaiRegion);
   $t('#st-esg-vertexai-project-id').val(source.vertexaiExpressProjectId);
-  refreshVertexSecretOptions();
   $t('#st-esg-streaming-enabled').closest('label').removeClass('st-esg-hidden');
   $t('#st-esg-max-tokens, #st-esg-temperature').closest('label').toggleClass('st-esg-hidden', mode === 'tavern');
-}
-
-function refreshVertexSecretOptions() {
-  const select = $t('#st-esg-api-secret-id');
-  if (!select.length) return;
-  const key = settings.vertexaiAuthMode === 'full'
-    ? 'vertexai_service_account_json'
-    : 'api_key_vertexai';
-  const secrets = secret_state?.[key];
-  select.empty().append('<option value="">请选择酒馆密钥</option>');
-  (Array.isArray(secrets) ? secrets : []).forEach((secret) => {
-    select.append($('<option>').val(String(secret.id || '')).text(String(secret.label || secret.id || '酒馆密钥')));
-  });
-  if (settings.apiSecretId && !(Array.isArray(secrets) ? secrets : []).some((secret) => String(secret.id) === String(settings.apiSecretId))) {
-    select.append($('<option>').val(String(settings.apiSecretId)).text('当前方案密钥（酒馆中未找到）'));
-  }
-  select.val(settings.apiSecretId || '');
-  $t('#st-esg-vertex-project-row').toggleClass('st-esg-hidden', settings.vertexaiAuthMode !== 'express');
 }
 
 function renderMemorySettingsUi() {
@@ -9089,7 +9060,7 @@ function renderPluginPanel() {
   dialog.querySelector('#st-esg-fetch-models')?.classList.add('st-esg-api-custom-fields');
   dialog.querySelector('#st-esg-additional-parameters')?.classList.add('st-esg-api-custom-fields');
   const apiBody = dialog.querySelector('#st-esg-api-url')?.closest('.st-esg-collapsible-body');
-  apiBody?.insertAdjacentHTML('afterbegin', `${renderSchemeManager('api')}<div class="st-esg-api-tabs"><button type="button" class="st-esg-api-tab" data-api-mode="custom">自定义</button><button type="button" class="st-esg-api-tab" data-api-mode="tavern">酒馆预设</button></div><div id="st-esg-api-source-fields"><label>聊天补全来源<select id="st-esg-api-source" class="text_pole"><option value="custom">自定义（兼容 OpenAI）</option><option value="vertexai">Google Vertex AI</option></select></label><div class="st-esg-grid st-esg-vertex-fields st-esg-hidden"><label>Vertex AI 认证方式<select id="st-esg-vertexai-auth-mode" class="text_pole"><option value="express">Express（API Key）</option><option value="full">完整（服务账号）</option></select></label><label>Vertex AI 区域<input id="st-esg-vertexai-region" class="text_pole" type="text" value="us-central1" /></label><label id="st-esg-vertex-project-row">Express 项目 ID（可选）<input id="st-esg-vertexai-project-id" class="text_pole" type="text" /></label><label>酒馆密钥<select id="st-esg-api-secret-id" class="text_pole"></select></label></div></div><div id="st-esg-api-tavern-panel" class="st-esg-api-mode-panel"><label>酒馆预设<select id="st-esg-tavern-profile" class="text_pole"></select></label><div class="st-esg-actions-row"><div id="st-esg-refresh-tavern-profiles" class="menu_button menu_button_icon st-esg-secondary-action"><i class="fa-solid fa-rotate"></i><span>刷新预设</span></div></div></div>`);
+  apiBody?.insertAdjacentHTML('afterbegin', `${renderSchemeManager('api')}<div class="st-esg-api-tabs"><button type="button" class="st-esg-api-tab" data-api-mode="custom">自定义</button><button type="button" class="st-esg-api-tab" data-api-mode="tavern">酒馆预设</button></div><div id="st-esg-api-source-fields"><label>聊天补全来源<select id="st-esg-api-source" class="text_pole"><option value="custom">自定义（兼容 OpenAI）</option><option value="vertexai">Google Vertex AI</option></select></label><div class="st-esg-grid st-esg-vertex-fields st-esg-hidden"><label>Vertex AI 认证方式<select id="st-esg-vertexai-auth-mode" class="text_pole"><option value="express">Express（API Key）</option><option value="full">完整（服务账号）</option></select></label><label>Vertex AI 区域<input id="st-esg-vertexai-region" class="text_pole" type="text" value="us-central1" /></label><label id="st-esg-vertex-project-row">Express 项目 ID（可选）<input id="st-esg-vertexai-project-id" class="text_pole" type="text" /></label></div></div><div id="st-esg-api-tavern-panel" class="st-esg-api-mode-panel"><label>酒馆预设<select id="st-esg-tavern-profile" class="text_pole"></select></label><div class="st-esg-actions-row"><div id="st-esg-refresh-tavern-profiles" class="menu_button menu_button_icon st-esg-secondary-action"><i class="fa-solid fa-rotate"></i><span>刷新预设</span></div></div></div>`);
   apiBody?.querySelector('.st-esg-scheme-group[data-scheme-type="api"]')?.insertAdjacentHTML('beforebegin', renderApiRetrySettings());
   const apiSchemeManagers = apiBody?.querySelectorAll('.st-esg-scheme-group[data-scheme-type="api"]') || [];
   if (apiSchemeManagers.length > 1) apiSchemeManagers[apiSchemeManagers.length - 1].remove();
@@ -9654,7 +9625,6 @@ function bindPanelEvents() {
   });
   $t('#st-esg-vertexai-region').on('input', function () { settings.vertexaiRegion = String($(this).val()); markSchemeDirtyDeferred('api'); });
   $t('#st-esg-vertexai-project-id').on('input', function () { settings.vertexaiExpressProjectId = String($(this).val()); markSchemeDirtyDeferred('api'); });
-  $t('#st-esg-api-secret-id').on('change', function () { settings.apiSecretId = String($(this).val() || ''); markSchemeDirty('api'); });
   $t('#st-esg-tavern-profile').on('change', function () {
     settings.tavernProfile = String($(this).val() || '');
     markSchemeDirty('api');

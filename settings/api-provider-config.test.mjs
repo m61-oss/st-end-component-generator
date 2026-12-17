@@ -47,7 +47,6 @@ test('Vertex AI request payload uses the selected scheme settings', () => {
     vertexaiExpressProjectId: 'vertex-project',
   }), {
     chat_completion_source: 'vertexai',
-    secret_id: 'vertex-key',
     vertexai_auth_mode: 'express',
     vertexai_region: 'asia-east1',
     vertexai_express_project_id: 'vertex-project',
@@ -66,11 +65,18 @@ test('Vertex AI payload does not depend on current global provider settings', ()
     vertexaiExpressProjectId: 'another-project',
   }), {
     chat_completion_source: 'vertexai',
-    secret_id: 'service-account-secret',
     vertexai_auth_mode: 'full',
     vertexai_region: 'us-west1',
     vertexai_express_project_id: '',
   });
+});
+
+test('Vertex AI always uses the active Tavern key rather than a scheme-selected secret', () => {
+  assert.equal('secret_id' in createApiProviderPayload({
+    apiSource: 'vertexai',
+    apiSecretId: 'inactive-key',
+    vertexaiAuthMode: 'express',
+  }), false);
 });
 
 test('custom OpenAI compatible payload retains custom request fields', () => {
