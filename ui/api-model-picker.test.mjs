@@ -15,3 +15,11 @@ test('the model picker and manual input occupy one slot instead of appearing tog
   const handler = indexSource.match(/\$t\('#st-esg-api-model-picker'\)\.on\('change',[\s\S]*?\n\s*\}\);/)?.[0] || '';
   assert.match(handler, /if \(selected === '__manual__'\) \{\s*\$\(this\)\.hide\(\);\s*\$t\('#st-esg-api-model'\)\.show\(\)\.trigger\('focus'\);/s);
 });
+
+test('Vertex AI keeps the manual model field visible without exposing custom model controls', () => {
+  const renderApiModeUi = indexSource.match(/function renderApiModeUi\(\)[\s\S]*?\n\}/)?.[0] || '';
+  assert.match(indexSource, /apiModelLabel\?\.classList\.add\('st-esg-api-model-field'\)/);
+  assert.match(indexSource, /#st-esg-fetch-models[\s\S]*?classList\.add\('st-esg-api-custom-fields'\)/);
+  assert.match(renderApiModeUi, /st-esg-api-custom-fields[\s\S]*?source\.apiSource !== 'custom'/);
+  assert.match(renderApiModeUi, /st-esg-api-model-field[\s\S]*?mode !== 'custom' \|\| \(source\.apiSource !== 'custom' && source\.apiSource !== 'vertexai'\)/);
+});

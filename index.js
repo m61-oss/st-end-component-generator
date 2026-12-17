@@ -4363,6 +4363,7 @@ function renderApiModeUi() {
   $t(`#st-esg-api-${mode}-panel`).removeClass('st-esg-hidden');
   const source = applyApiProviderConfig(settings);
   $t('.st-esg-api-custom-fields').toggleClass('st-esg-hidden', mode !== 'custom' || source.apiSource !== 'custom');
+  $t('.st-esg-api-model-field').toggleClass('st-esg-hidden', mode !== 'custom' || (source.apiSource !== 'custom' && source.apiSource !== 'vertexai'));
   $t('#st-esg-api-source-fields').toggleClass('st-esg-hidden', mode !== 'custom');
   $t('#st-esg-api-source').val(source.apiSource);
   $t('.st-esg-vertex-fields').toggleClass('st-esg-hidden', mode !== 'custom' || source.apiSource !== 'vertexai');
@@ -9084,7 +9085,7 @@ function renderPluginPanel() {
   apiFields?.classList.add('st-esg-api-fields');
   apiUrlLabel?.classList.add('st-esg-api-custom-fields');
   apiKeyLabel?.classList.add('st-esg-api-custom-fields');
-  apiModelLabel?.classList.add('st-esg-api-custom-fields');
+  apiModelLabel?.classList.add('st-esg-api-model-field');
   dialog.querySelector('#st-esg-fetch-models')?.classList.add('st-esg-api-custom-fields');
   dialog.querySelector('#st-esg-additional-parameters')?.classList.add('st-esg-api-custom-fields');
   const apiBody = dialog.querySelector('#st-esg-api-url')?.closest('.st-esg-collapsible-body');
