@@ -3,6 +3,7 @@ import { buildPresetGroupRows } from './ui/preset-group-order.js?ver=0.2.12';
 import { migratePresetGroupSchemes, isPresetGroupEnabled } from './sources/preset-groups.js?ver=0.2.12';
 import { getContext } from '../../../st-context.js';
 import { extensionTypes } from '../../../extensions.js';
+import { secret_state } from '../../../secrets.js';
 import { createPluginUpdater, renderPluginUpdates } from './ui/plugin-updates.js?ver=0.2.12';
 import { getRegexedString, regex_placement } from '../../regex/engine.js';
 import {
@@ -74,6 +75,7 @@ import { getWorldbookGenerationIssue, getWorldbookRawName, reconcileWorldbookEnt
 import { reconcilePresetEntryRecords, reconcilePresetSchemeRecords } from './sources/preset-identity.js?ver=0.2.5';
 import { getWorldInfoSettings } from '../../../world-info.js';
 import { createGenerationErrorRecord, markGenerationResponseError } from './generation/generation-error.js?ver=0.2.5';
+import { applyApiProviderConfig, createApiProviderPayload, getApiProviderServiceError } from './settings/api-provider-config.js?ver=0.2.12';
 import { getNotificationMethod } from './ui/notification-utils.js?ver=0.2.5';
 import {
   FLOOR_PANEL_STATUS,
@@ -245,6 +247,11 @@ const DEFAULT_SETTINGS = {
   apiKey: '',
   apiModel: '',
   apiMode: 'custom',
+  apiSource: 'custom',
+  apiSecretId: '',
+  vertexaiAuthMode: 'express',
+  vertexaiRegion: 'us-central1',
+  vertexaiExpressProjectId: '',
   useMainApi: false,
   tavernProfile: '',
   apiModelOptions: [],
@@ -788,6 +795,7 @@ function loadSettings() {
   settings.apiMode = ['custom', 'tavern'].includes(settings.apiMode) ? settings.apiMode : 'custom';
   settings.useMainApi = false;
   if (typeof settings.tavernProfile !== 'string') settings.tavernProfile = '';
+  Object.assign(settings, applyApiProviderConfig(settings));
   if (typeof settings.mvuReprocessOnInject !== 'boolean') settings.mvuReprocessOnInject = true;
   settings.historyRangeMode = normalizeChatHistoryRangeMode(settings.historyRangeMode);
   settings.recentMessageCount = normalizeRecentMessageCount(settings.recentMessageCount);
@@ -2649,12 +2657,13 @@ function waitForInteractionPaint() {
 
 async function buildExternalApiRequestContext(latestMessage, sourceSettings = settings, options = {}) {
   const apiMode = ['custom', 'tavern'].includes(sourceSettings.apiMode) ? sourceSettings.apiMode : 'custom';
+  const providerConfig = applyApiProviderConfig(sourceSettings);
   const tavernProfile = apiMode === 'tavern'
     ? resolveTavernProfile(getTavernProfiles(), sourceSettings.tavernProfile)
     : null;
-  const apiUrl = apiMode === 'custom'
-    ? normalizeChatCompletionsUrl(sourceSettings.apiUrl)
-    : 'https://tavern.internal';
+  const apiUrl = apiMode === 'tavern' || providerConfig.apiSource !== 'custom'
+    ? 'https://tavern.internal'
+    : normalizeChatCompletionsUrl(sourceSettings.apiUrl);
   const model = apiMode === 'tavern' ? textOf(tavernProfile?.model) : textOf(sourceSettings.apiModel);
   if (!apiUrl || !model) throw new Error('请先在“API 设置”里填写 API 地址和模型名称。');
   const numeric = parseApiNumericSettings(sourceSettings);
@@ -2663,7 +2672,7 @@ async function buildExternalApiRequestContext(latestMessage, sourceSettings = se
   const runtimeDiagnostics = builtMessages.runtimeDiagnostics;
   delete builtMessages.runtimeDiagnostics;
   const messages = sourceSettings.compressSystemMessages ? mergeConsecutiveSystemMessages(builtMessages) : builtMessages;
-  return { apiUrl, model, apiMode, numeric, additional, messages, tavernProfile, sourceSettings, runtimeDiagnostics, options };
+  return { apiUrl, model, apiMode, providerConfig, numeric, additional, messages, tavernProfile, sourceSettings, runtimeDiagnostics, options };
 }
 
 async function callExternalApi(latestMessage, signal, sourceSettings = settings, options = {}) {
@@ -2679,7 +2688,7 @@ async function callExternalApi(latestMessage, signal, sourceSettings = settings,
 }
 
 async function callExternalApiOnce(requestContext, signal) {
-  const { apiUrl, model, apiMode, numeric, additional, messages, tavernProfile, sourceSettings, runtimeDiagnostics, options } = requestContext;
+  const { apiUrl, model, apiMode, providerConfig, numeric, additional, messages, tavernProfile, sourceSettings, runtimeDiagnostics, options } = requestContext;
   const onPreview = (...args) => {
     if (settings.enabled && !signal?.aborted) (options?.onPreview || updateStreamedPreview)(...args);
   };
@@ -2738,24 +2747,24 @@ async function callExternalApiOnce(requestContext, signal) {
   const tavernChatService = targetWindow?.SillyTavern?.ChatCompletionService
     || targetWindow?.ChatCompletionService
     || getContext()?.ChatCompletionService;
+  const providerServiceError = getApiProviderServiceError(providerConfig.apiSource, typeof tavernChatService?.processRequest === 'function');
+  if (providerServiceError) throw new Error(providerServiceError);
   if (typeof tavernChatService?.processRequest === 'function') {
-    const customHeadersYaml = serializeRequestHeadersYaml({
-      ...(sourceSettings.apiKey ? { Authorization: `Bearer ${sourceSettings.apiKey}` } : {}),
-      ...additional.additionalHeaders,
-    });
     const requestData = {
+      ...createApiProviderPayload({ ...providerConfig, apiUrl: sourceSettings.apiUrl, customIncludeHeaders: sourceSettings.additionalHeadersYaml, customIncludeBody: sourceSettings.additionalBodyYaml, customExcludeBody: sourceSettings.excludedBodyYaml }),
       stream: Boolean(sourceSettings.streamingEnabled),
       messages,
       model,
-      chat_completion_source: 'custom',
       max_tokens: numeric.maxTokens,
       temperature: numeric.temperature,
-      custom_url: sourceSettings.apiUrl,
-      custom_include_headers: customHeadersYaml,
-      custom_include_body: sourceSettings.additionalBodyYaml,
-      custom_exclude_body: sourceSettings.excludedBodyYaml,
     };
-    publishPromptLog(createPromptLog({ apiUrl, apiKey: sourceSettings.apiKey, model, maxTokens: String(numeric.maxTokens), temperature: String(numeric.temperature), messages, extensionVersion: EXTENSION_VERSION, runtimeDiagnostics, compressSystemMessages: sourceSettings.compressSystemMessages }));
+    if (providerConfig.apiSource === 'custom') {
+      requestData.custom_include_headers = serializeRequestHeadersYaml({
+        ...(sourceSettings.apiKey ? { Authorization: `Bearer ${sourceSettings.apiKey}` } : {}),
+        ...additional.additionalHeaders,
+      });
+    }
+    publishPromptLog(createPromptLog({ apiUrl, apiKey: providerConfig.apiSource === 'custom' ? sourceSettings.apiKey : '', model, maxTokens: String(numeric.maxTokens), temperature: String(numeric.temperature), messages, extensionVersion: EXTENSION_VERSION, runtimeDiagnostics, compressSystemMessages: sourceSettings.compressSystemMessages }));
     const response = await tavernChatService.processRequest(requestData, {}, true, signal);
     if (sourceSettings.streamingEnabled && typeof response === 'function') {
       const streamPreview = createStreamPreviewController({ intervalMs: 80, onPreview });
@@ -2942,8 +2951,20 @@ async function generateStatusbar(entryType = 'manual', targetMessageIndex = null
     logAutomaticGenerationStage('target-ready', `message ${latest.index}`);
     logAutomaticGenerationStage('api-start', `楼层 ${latest.index}`);
     const apiMode = settings.apiMode || 'custom';
-    if (apiMode === 'custom' && (!settings.apiUrl || !settings.apiModel)) {
-      const error = new Error('请先在“API 配置”里填写 API 地址和模型名称。');
+    const providerConfig = applyApiProviderConfig(settings);
+    if (apiMode === 'custom' && ((!settings.apiModel) || (providerConfig.apiSource === 'custom' && !settings.apiUrl))) {
+      const error = new Error(providerConfig.apiSource === 'custom'
+        ? '请先在“API 配置”里填写 API 地址和模型名称。'
+        : '请先在“API 配置”里填写模型名称。');
+      logAutomaticGenerationStage('generation-error');
+      if (!floorGeneration || isCurrentMessageFloorPanelGeneration(floorGeneration.generation, floorGeneration.target)) {
+        recordGenerationError('生成', error);
+      }
+      notifyStatus(error.message, 'warning');
+      return '';
+    }
+    if (apiMode === 'custom' && providerConfig.apiSource === 'vertexai' && !providerConfig.apiSecretId) {
+      const error = new Error('请先在“API 配置”里选择 Vertex AI 酒馆密钥。');
       logAutomaticGenerationStage('generation-error');
       if (!floorGeneration || isCurrentMessageFloorPanelGeneration(floorGeneration.generation, floorGeneration.target)) {
         recordGenerationError('生成', error);
@@ -4295,10 +4316,12 @@ async function prepareTavernWorldbookSchemeSnapshot() {
 }
 
 function applyApiScheme(snapshot) {
+  const providerConfig = applyApiProviderConfig(snapshot);
   Object.assign(settings, {
     apiMode: ['custom', 'tavern'].includes(snapshot.apiMode) ? snapshot.apiMode : 'custom',
     useMainApi: false,
     tavernProfile: snapshot.tavernProfile || '',
+    ...providerConfig,
     apiUrl: snapshot.apiUrl || '',
     apiKey: snapshot.apiKey || '',
     apiModel: snapshot.apiModel || '',
@@ -4314,6 +4337,11 @@ function applyApiScheme(snapshot) {
   $t('#st-esg-api-url').val(settings.apiUrl);
   $t('#st-esg-api-key').val(settings.apiKey);
   $t('#st-esg-api-model').val(settings.apiModel);
+  $t('#st-esg-api-source').val(settings.apiSource);
+  $t('#st-esg-api-secret-id').val(settings.apiSecretId);
+  $t('#st-esg-vertexai-auth-mode').val(settings.vertexaiAuthMode);
+  $t('#st-esg-vertexai-region').val(settings.vertexaiRegion);
+  $t('#st-esg-vertexai-project-id').val(settings.vertexaiExpressProjectId);
   $t('#st-esg-max-tokens').val(settings.maxTokens);
   $t('#st-esg-temperature').val(settings.temperature);
   $t('#st-esg-streaming-enabled').prop('checked', settings.streamingEnabled);
@@ -4333,9 +4361,35 @@ function renderApiModeUi() {
   $t('.st-esg-api-tab').each(function () { $(this).toggleClass('is-active', String($(this).data('api-mode')) === mode); });
   $t('.st-esg-api-mode-panel').addClass('st-esg-hidden');
   $t(`#st-esg-api-${mode}-panel`).removeClass('st-esg-hidden');
-  $t('.st-esg-api-custom-fields').toggleClass('st-esg-hidden', mode !== 'custom');
+  const source = applyApiProviderConfig(settings);
+  $t('.st-esg-api-custom-fields').toggleClass('st-esg-hidden', mode !== 'custom' || source.apiSource !== 'custom');
+  $t('#st-esg-api-source-fields').toggleClass('st-esg-hidden', mode !== 'custom');
+  $t('#st-esg-api-source').val(source.apiSource);
+  $t('.st-esg-vertex-fields').toggleClass('st-esg-hidden', mode !== 'custom' || source.apiSource !== 'vertexai');
+  $t('#st-esg-vertexai-auth-mode').val(source.vertexaiAuthMode);
+  $t('#st-esg-vertexai-region').val(source.vertexaiRegion);
+  $t('#st-esg-vertexai-project-id').val(source.vertexaiExpressProjectId);
+  refreshVertexSecretOptions();
   $t('#st-esg-streaming-enabled').closest('label').removeClass('st-esg-hidden');
   $t('#st-esg-max-tokens, #st-esg-temperature').closest('label').toggleClass('st-esg-hidden', mode === 'tavern');
+}
+
+function refreshVertexSecretOptions() {
+  const select = $t('#st-esg-api-secret-id');
+  if (!select.length) return;
+  const key = settings.vertexaiAuthMode === 'full'
+    ? 'vertexai_service_account_json'
+    : 'api_key_vertexai';
+  const secrets = secret_state?.[key];
+  select.empty().append('<option value="">请选择酒馆密钥</option>');
+  (Array.isArray(secrets) ? secrets : []).forEach((secret) => {
+    select.append($('<option>').val(String(secret.id || '')).text(String(secret.label || secret.id || '酒馆密钥')));
+  });
+  if (settings.apiSecretId && !(Array.isArray(secrets) ? secrets : []).some((secret) => String(secret.id) === String(settings.apiSecretId))) {
+    select.append($('<option>').val(String(settings.apiSecretId)).text('当前方案密钥（酒馆中未找到）'));
+  }
+  select.val(settings.apiSecretId || '');
+  $t('#st-esg-vertex-project-row').toggleClass('st-esg-hidden', settings.vertexaiAuthMode !== 'express');
 }
 
 function renderMemorySettingsUi() {
@@ -9034,7 +9088,7 @@ function renderPluginPanel() {
   dialog.querySelector('#st-esg-fetch-models')?.classList.add('st-esg-api-custom-fields');
   dialog.querySelector('#st-esg-additional-parameters')?.classList.add('st-esg-api-custom-fields');
   const apiBody = dialog.querySelector('#st-esg-api-url')?.closest('.st-esg-collapsible-body');
-  apiBody?.insertAdjacentHTML('afterbegin', `${renderSchemeManager('api')}<div class="st-esg-api-tabs"><button type="button" class="st-esg-api-tab" data-api-mode="custom">自定义</button><button type="button" class="st-esg-api-tab" data-api-mode="tavern">酒馆预设</button></div><div id="st-esg-api-tavern-panel" class="st-esg-api-mode-panel"><label>酒馆预设<select id="st-esg-tavern-profile" class="text_pole"></select></label><div class="st-esg-actions-row"><div id="st-esg-refresh-tavern-profiles" class="menu_button menu_button_icon st-esg-secondary-action"><i class="fa-solid fa-rotate"></i><span>刷新预设</span></div></div></div>`);
+  apiBody?.insertAdjacentHTML('afterbegin', `${renderSchemeManager('api')}<div class="st-esg-api-tabs"><button type="button" class="st-esg-api-tab" data-api-mode="custom">自定义</button><button type="button" class="st-esg-api-tab" data-api-mode="tavern">酒馆预设</button></div><div id="st-esg-api-source-fields"><label>聊天补全来源<select id="st-esg-api-source" class="text_pole"><option value="custom">自定义（兼容 OpenAI）</option><option value="vertexai">Google Vertex AI</option></select></label><div class="st-esg-grid st-esg-vertex-fields st-esg-hidden"><label>Vertex AI 认证方式<select id="st-esg-vertexai-auth-mode" class="text_pole"><option value="express">Express（API Key）</option><option value="full">完整（服务账号）</option></select></label><label>Vertex AI 区域<input id="st-esg-vertexai-region" class="text_pole" type="text" value="us-central1" /></label><label id="st-esg-vertex-project-row">Express 项目 ID（可选）<input id="st-esg-vertexai-project-id" class="text_pole" type="text" /></label><label>酒馆密钥<select id="st-esg-api-secret-id" class="text_pole"></select></label></div></div><div id="st-esg-api-tavern-panel" class="st-esg-api-mode-panel"><label>酒馆预设<select id="st-esg-tavern-profile" class="text_pole"></select></label><div class="st-esg-actions-row"><div id="st-esg-refresh-tavern-profiles" class="menu_button menu_button_icon st-esg-secondary-action"><i class="fa-solid fa-rotate"></i><span>刷新预设</span></div></div></div>`);
   apiBody?.querySelector('.st-esg-scheme-group[data-scheme-type="api"]')?.insertAdjacentHTML('beforebegin', renderApiRetrySettings());
   const apiSchemeManagers = apiBody?.querySelectorAll('.st-esg-scheme-group[data-scheme-type="api"]') || [];
   if (apiSchemeManagers.length > 1) apiSchemeManagers[apiSchemeManagers.length - 1].remove();
@@ -9586,6 +9640,20 @@ function bindPanelEvents() {
     markSchemeDirty('api');
     renderApiModeUi();
   });
+  $t('#st-esg-api-source').on('change', function () {
+    settings.apiSource = String($(this).val() || 'custom');
+    markSchemeDirty('api');
+    renderApiModeUi();
+  });
+  $t('#st-esg-vertexai-auth-mode').on('change', function () {
+    settings.vertexaiAuthMode = String($(this).val() || 'express');
+    settings.apiSecretId = '';
+    markSchemeDirty('api');
+    renderApiModeUi();
+  });
+  $t('#st-esg-vertexai-region').on('input', function () { settings.vertexaiRegion = String($(this).val()); markSchemeDirtyDeferred('api'); });
+  $t('#st-esg-vertexai-project-id').on('input', function () { settings.vertexaiExpressProjectId = String($(this).val()); markSchemeDirtyDeferred('api'); });
+  $t('#st-esg-api-secret-id').on('change', function () { settings.apiSecretId = String($(this).val() || ''); markSchemeDirty('api'); });
   $t('#st-esg-tavern-profile').on('change', function () {
     settings.tavernProfile = String($(this).val() || '');
     markSchemeDirty('api');

@@ -154,6 +154,11 @@ export function captureSchemeSnapshot(type, settings, groups = [], options = {})
   if (type === 'api') {
     return {
       apiMode: settings.apiMode || 'custom',
+      apiSource: settings.apiSource || 'custom',
+      apiSecretId: settings.apiSecretId || '',
+      vertexaiAuthMode: settings.vertexaiAuthMode || 'express',
+      vertexaiRegion: settings.vertexaiRegion || 'us-central1',
+      vertexaiExpressProjectId: settings.vertexaiExpressProjectId || '',
       useMainApi: settings.useMainApi === true,
       tavernProfile: settings.tavernProfile || '',
       apiUrl: settings.apiUrl || '',

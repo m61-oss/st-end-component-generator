@@ -21,6 +21,40 @@ const worldbookItem = (key, source = '角色世界书') => ({
   scope: '世界书',
 });
 
+test('API scheme snapshots preserve provider settings and default legacy schemes to custom', () => {
+  assert.deepEqual(captureSchemeSnapshot('api', {
+    apiSource: 'vertexai',
+    apiSecretId: 'secret-id',
+    vertexaiAuthMode: 'full',
+    vertexaiRegion: 'europe-west1',
+    vertexaiExpressProjectId: 'project-id',
+  }), {
+    apiMode: 'custom',
+    apiSource: 'vertexai',
+    apiSecretId: 'secret-id',
+    vertexaiAuthMode: 'full',
+    vertexaiRegion: 'europe-west1',
+    vertexaiExpressProjectId: 'project-id',
+    useMainApi: false,
+    tavernProfile: '',
+    apiUrl: '',
+    apiKey: '',
+    apiModel: '',
+    apiModelOptions: [],
+    maxTokens: '',
+    temperature: '',
+    additionalBodyYaml: '',
+    excludedBodyYaml: '',
+    additionalHeadersYaml: '',
+    streamingEnabled: false,
+    apiRetryCount: 0,
+  });
+
+  const legacySnapshot = captureSchemeSnapshot('api', {});
+  assert.equal(legacySnapshot.apiSource, 'custom');
+  assert.equal(legacySnapshot.vertexaiAuthMode, 'express');
+});
+
 test('worldbook scheme snapshots stay in prompt-edit mode even if the page is in import mode', () => {
   const snapshot = captureSchemeSnapshot('worldbook', {
     sourceModes: { worldbook: 'import' },

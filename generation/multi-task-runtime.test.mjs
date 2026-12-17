@@ -60,6 +60,31 @@ test('task runtime resolves every selected scheme and keeps current component co
   assert.equal(Object.hasOwn(runtime.sourceContentOverrides, 'leaked'), false);
 });
 
+test('each task receives API provider settings from its selected API scheme', () => {
+  const sourceSchemes = schemes();
+  sourceSchemes.apiSchemes = [
+    { id: 'vertex-express', snapshot: { apiMode: 'custom', apiSource: 'vertexai', apiModel: 'gemini-express', apiSecretId: 'key-a', vertexaiAuthMode: 'express', vertexaiRegion: 'asia-east1', vertexaiExpressProjectId: 'project-a' } },
+    { id: 'vertex-full', snapshot: { apiMode: 'custom', apiSource: 'vertexai', apiModel: 'gemini-full', apiSecretId: 'key-b', vertexaiAuthMode: 'full', vertexaiRegion: 'europe-west1', vertexaiExpressProjectId: '' } },
+  ];
+  const taskSettings = (apiSchemeId) => resolveMultiTaskRuntimeSettings(base(), {
+    id: apiSchemeId,
+    apiSchemeId,
+    taskSchemeId: 'task-prompt-1',
+    componentSchemeId: 'component-1',
+  }, sourceSchemes);
+
+  const express = taskSettings('vertex-express');
+  const full = taskSettings('vertex-full');
+  assert.deepEqual(
+    [express.apiSource, express.apiModel, express.apiSecretId, express.vertexaiAuthMode, express.vertexaiRegion, express.vertexaiExpressProjectId],
+    ['vertexai', 'gemini-express', 'key-a', 'express', 'asia-east1', 'project-a'],
+  );
+  assert.deepEqual(
+    [full.apiSource, full.apiModel, full.apiSecretId, full.vertexaiAuthMode, full.vertexaiRegion, full.vertexaiExpressProjectId],
+    ['vertexai', 'gemini-full', 'key-b', 'full', 'europe-west1', ''],
+  );
+});
+
 test('empty preset and worldbook selections use Tavern defaults', () => {
   const runtime = resolveMultiTaskRuntimeSettings(base(), {
     id: 'task-1',
