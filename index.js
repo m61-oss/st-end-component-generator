@@ -232,17 +232,16 @@ const DEFAULT_SETTINGS = {
   mode: 'manual',
   autoGenerate: null,
   automaticGenerationTriggerText: '',
-  autoInject: null,
+  autoInject: true,
   activeTab: 'workspace',
   generationMode: 'single',
   multiTaskSettings: { concurrency: 1, injectionIntervalSeconds: 1, injectionOrder: 'completion', activeTaskId: '', tasks: [] },
   multiTaskTaskSchemeMigrated: false,
   taskPrompt: DEFAULT_TASK_INSTRUCTION,
   standardOutputProtocol: OUTPUT_PROTOCOL_SYSTEM_PROMPT,
-  standardOutputProtocolRole: 'assistant',
+  standardOutputProtocolRole: 'system',
   anchorOutputProtocol: ANCHOR_OUTPUT_PROTOCOL_SYSTEM_PROMPT,
-  anchorOutputProtocolRole: 'assistant',
-  outputProtocolAssistantDefaultApplied: false,
+  anchorOutputProtocolRole: 'system',
   apiUrl: '',
   apiKey: '',
   apiModel: '',
@@ -263,7 +262,7 @@ const DEFAULT_SETTINGS = {
   streamingEnabled: false,
   apiRetryCount: 0,
   promptTemplateCompatEnabled: false,
-  injectMode: 'replace',
+  injectMode: 'append',
   rollbackBeforeGeneration: false,
   statusPlaceholderEnabled: false,
   mvuReprocessOnInject: true,
@@ -730,9 +729,17 @@ function loadSettings() {
   const hadActiveSchemeIds = Object.prototype.hasOwnProperty.call(storedSettings, 'activeSchemeIds');
   const hadTransientGenerationState = removeTransientGenerationSettings(storedSettings);
   const shouldApplyMessageFloorPanelDefault = !Object.prototype.hasOwnProperty.call(storedSettings, 'messageFloorPanelDefaultApplied');
-  const shouldApplyOutputProtocolAssistantDefault = !Object.prototype.hasOwnProperty.call(storedSettings, 'outputProtocolAssistantDefaultApplied');
   const shouldApplyPluginEnabledDefault = !Object.prototype.hasOwnProperty.call(storedSettings, 'pluginEnabledDefaultApplied');
+  if (isFreshInstall) {
+    Object.assign(storedSettings, {
+      autoInject: DEFAULT_SETTINGS.autoInject,
+      injectMode: DEFAULT_SETTINGS.injectMode,
+      standardOutputProtocolRole: DEFAULT_SETTINGS.standardOutputProtocolRole,
+      anchorOutputProtocolRole: DEFAULT_SETTINGS.anchorOutputProtocolRole,
+    });
+  }
   settings = Object.assign({ ...DEFAULT_SETTINGS }, storedSettings);
+  if (!isFreshInstall && !Object.hasOwn(storedSettings, 'injectMode')) settings.injectMode = 'replace';
   if (shouldApplyPluginEnabledDefault) {
     settings.enabled = true;
     settings.pluginEnabledDefaultApplied = true;
@@ -768,14 +775,6 @@ function loadSettings() {
   if (typeof settings.anchorOutputProtocol !== 'string') settings.anchorOutputProtocol = ANCHOR_OUTPUT_PROTOCOL_SYSTEM_PROMPT;
   settings.standardOutputProtocolRole = normalizeOutputProtocolRole(settings.standardOutputProtocolRole);
   settings.anchorOutputProtocolRole = normalizeOutputProtocolRole(settings.anchorOutputProtocolRole);
-  if (shouldApplyOutputProtocolAssistantDefault) {
-    settings.standardOutputProtocolRole = 'assistant';
-    settings.anchorOutputProtocolRole = 'assistant';
-    settings.outputProtocolAssistantDefaultApplied = true;
-    storedSettings.standardOutputProtocolRole = 'assistant';
-    storedSettings.anchorOutputProtocolRole = 'assistant';
-    storedSettings.outputProtocolAssistantDefaultApplied = true;
-  }
   if (typeof settings.rollbackBeforeGeneration !== 'boolean') settings.rollbackBeforeGeneration = false;
   if (!Array.isArray(settings.lastGeneratedAnchorItems)) settings.lastGeneratedAnchorItems = [];
   if (!Array.isArray(settings.lastGeneratedAnchorWarnings)) settings.lastGeneratedAnchorWarnings = [];
@@ -790,7 +789,7 @@ function loadSettings() {
   if (typeof settings.autoGenerate !== 'boolean') settings.autoGenerate = settings.mode !== 'manual';
   if (typeof settings.automaticGenerationTriggerText !== 'string') settings.automaticGenerationTriggerText = '';
   if (typeof settings.promptTemplateCompatEnabled !== 'boolean') settings.promptTemplateCompatEnabled = false;
-  if (typeof settings.autoInject !== 'boolean') settings.autoInject = settings.mode === 'autoInject';
+  if (typeof storedSettings.autoInject !== 'boolean') settings.autoInject = settings.mode === 'autoInject';
   if (typeof settings.floorVariablesEnabled !== 'boolean') settings.floorVariablesEnabled = false;
   settings.apiMode = ['custom', 'tavern'].includes(settings.apiMode) ? settings.apiMode : 'custom';
   settings.useMainApi = false;
@@ -991,7 +990,6 @@ function loadSettings() {
   if (
     hadTransientGenerationState
     || shouldApplyMessageFloorPanelDefault
-    || shouldApplyOutputProtocolAssistantDefault
     || shouldApplyPluginEnabledDefault
     || shouldMigrateCombinedMemorySources
     || didMigrateMultiTaskTaskSchemes

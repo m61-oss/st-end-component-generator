@@ -55,12 +55,15 @@ test('does not leave a duplicate testing title inside the disclosure', () => {
   assert.doesNotMatch(indexSource, /自定义输出格式（测试）/);
 });
 
-test('defaults and migrates both output protocol roles to assistant once', () => {
-  assert.match(indexSource, /standardOutputProtocolRole:\s*'assistant'/);
-  assert.match(indexSource, /anchorOutputProtocolRole:\s*'assistant'/);
-  assert.match(indexSource, /outputProtocolAssistantDefaultApplied/);
-  assert.match(indexSource, /settings\.standardOutputProtocolRole = 'assistant'/);
-  assert.match(indexSource, /settings\.anchorOutputProtocolRole = 'assistant'/);
+test('fresh installs append automatically with system roles and manual generation', () => {
+  const defaults = indexSource.match(/const DEFAULT_SETTINGS = \{([\s\S]*?)\n\};/)[1];
+  assert.match(defaults, /standardOutputProtocolRole:\s*'system'/);
+  assert.match(defaults, /anchorOutputProtocolRole:\s*'system'/);
+  assert.match(defaults, /injectMode:\s*'append'/);
+  assert.match(defaults, /autoInject:\s*true/);
+  assert.match(defaults, /mode:\s*'manual'/);
+  assert.match(defaults, /rollbackBeforeGeneration:\s*false/);
+  assert.ok(!indexSource.includes("OutputProtocolRole = 'assistant'"));
 });
 
 test('reset restores only protocol text and preserves the selected role', () => {
